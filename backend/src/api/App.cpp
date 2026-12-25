@@ -215,6 +215,8 @@ void App::handle(const httplib::Request& req, httplib::Response& res, Access acc
                    {"message", std::string("This feature is waiting for the team's own ") + e.structure + "."}}}}
                 .dump(),
             "application/json");
+    } catch (const json::exception&) {
+        sendError(res, 400, "invalid_input", "One of the values sent has the wrong type.");
     } catch (const CorruptData& e) {
         store.log(req.path + ": " + e.what());
         sendError(res, 500, "damaged_data",
@@ -307,40 +309,49 @@ static std::string span(uint64_t ms) {
     if (s < 5400) return std::to_string((s + 30) / 60) + " minutes";
     return std::to_string((s + 1800) / 3600) + " hours";
 }
-json App::allowance(uint32_t user, Limit l) const {
-    auto sp = specOf(l);
-    int64_t mult[] = {1, 2, 5};
+static json allowanceView(const std::string& noun, int64_t max, int64_t used, uint64_t leftMs) {
+    int64_t rem = std::max<int64_t>(0, max - used);
+    auto plural = [&](int64_t n) {
+        return noun + (n == 1 ? "" : noun == "mood search" ? "es" : "s");
+    };
+    std::string msg = rem ? "You have " + std::to_string(rem) + " " + plural(rem) + " left."
+                          : "You've used all " + std::to_string(max) + " of your " + plural(2) + ".";
+    return {{"action", noun},
+            {"limit", max},
+            {"remaining", rem},
+            {"resetsInSec", (leftMs + 999) / 1000},
+            {"message", msg + " Your allowance resets in " + span(leftMs) + "."}};
+}
+struct Window {
+    int64_t max, used;
+    uint64_t leftMs;
+};
+static Window windowOf(const Store& store, uint32_t user, Limit l) {
+    LimitSpec sp = specOf(l);
+    const int64_t multiplier[] = {1, 2, 5};  // free, student, premium
     const User& u = *store.users.get(user);
-    int64_t max = store.config[sp.max] * mult[u.plan && u.planUntil > nowMs() ? std::min<int>(u.plan & 0x7f, 2) : 0];
-    uint64_t win = static_cast<uint64_t>(store.config[sp.window]) * 60000, now = nowMs();
-    int64_t used = 0;
-    uint64_t left = win;
+    int plan = u.planUntil > nowMs() ? std::min<int>(u.plan & 0x7f, 2) : 0;
+    uint64_t length = static_cast<uint64_t>(store.config[sp.window]) * 60000, now = nowMs();
+    Window w{store.config[sp.max] * multiplier[plan], 0, length};
     if (const uint32_t* row = store.usageRow.find((uint64_t(user) << 8) | uint8_t(l))) {
         const Usage& g = *store.usage.get(*row);
-        if (g.windowStartMs + win > now) {
-            used = g.used;
-            left = g.windowStartMs + win - now;
+        if (g.windowStartMs + length > now) {
+            w.used = g.used;
+            w.leftMs = g.windowStartMs + length - now;
         }
     }
-    int64_t rem = std::max<int64_t>(0, max - used);
-    std::string noun = sp.noun;
-    return {
-        {"action", noun},
-        {"limit", max},
-        {"remaining", rem},
-        {"resetsInSec", (left + 999) / 1000},
-        {"message", rem ? "You have " + std::to_string(rem) + " " + noun +
-                              (noun == "mood search" ? (rem == 1 ? "" : "es")
-                               : rem == 1            ? ""
-                                                     : "s") +
-                              " left. Your allowance resets in " + span(left) + "."
-                        : "You've used all " + std::to_string(max) + " of your " + noun +
-                              (noun == "mood search" ? "es" : "s") + ". Your allowance resets in " + span(left) + "."}};
+    return w;
+}
+json App::allowance(uint32_t user, Limit l) const {
+    Window w = windowOf(store, user, l);
+    return allowanceView(specOf(l).noun, w.max, w.used, w.leftMs);
 }
 json App::spend(Txn& t, uint32_t user, Limit l) {
-    json a = allowance(user, l);
-    if (a["remaining"].get<int64_t>() <= 0)
+    Window w = windowOf(store, user, l);
+    if (w.used >= w.max) {
+        json a = allowanceView(specOf(l).noun, w.max, w.used, w.leftMs);
         throw ApiError(429, "limit_reached", a["message"], a["resetsInSec"].get<int>());
+    }
     uint64_t key = (uint64_t(user) << 8) | uint8_t(l),
              win = static_cast<uint64_t>(store.config[specOf(l).window]) * 60000;
     if (const uint32_t* row = store.usageRow.find(key)) {
@@ -360,7 +371,7 @@ json App::spend(Txn& t, uint32_t user, Limit l) {
         uint32_t id = t.add(store.usage, g);
         t.onCommit([this, key, id] { store.usageRow.insert(key, id); });
     }
-    return allowance(user, l);
+    return allowanceView(specOf(l).noun, w.max, w.used + 1, w.leftMs);
 }
 
 std::string App::ticket(uint32_t song,

@@ -5,3 +5,4 @@ dist/
 backend/data/
 *.pyc
 __pycache__/
+build*/

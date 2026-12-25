@@ -138,7 +138,8 @@ public:
         float score, similarity;
         std::vector<std::string> why;
     };
-    std::vector<Ranked> rank(const std::vector<Hit>& hits, uint32_t viewer, size_t n, bool diversify) const;
+    std::vector<Ranked> rank(const std::vector<Hit>& hits, uint32_t viewer, size_t n, bool diversify,
+                             const Vec* query = nullptr) const;
 
     // --- rules ---
     json allowance(uint32_t user, Limit l) const;

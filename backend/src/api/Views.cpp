@@ -197,19 +197,35 @@ bool App::tasteOf(uint32_t user, Vec& out) const {  // weighted average of what 
     return true;
 }
 
-// Final score = 0.75 match + 0.10 language + 0.10 your taste + up to 0.15 your feedback,
+// Stage 2 of search. Cosine picks the candidates, but one word can move several attributes ("calm"
+// also means slow and gentle), so it can outvote a second word. "Asked for" looks only at the
+// attributes the query clearly wants (above 0.85) and averages how strongly the song has each one.
+// Final score = 0.375 cosine + 0.375 asked-for + 0.10 language + 0.10 your taste + up to 0.15 your feedback,
 // then a small penalty for repeating an artist so one name can't fill the list.
-std::vector<App::Ranked> App::rank(const std::vector<Hit>& hits, uint32_t viewer, size_t n, bool diversify) const {
+std::vector<App::Ranked> App::rank(const std::vector<Hit>& hits, uint32_t viewer, size_t n, bool diversify,
+                                   const Vec* query) const {
     Vec taste;
     bool known = viewer && tasteOf(viewer, taste);
     std::string lang = viewer ? store.users.get(viewer)->language : "";
     std::vector<Ranked> pool;
     for (auto& h : hits) {
         const Song& s = *store.songs.get(h.song);
-        Ranked r{h.song, 0.75f * h.score, h.score, {}};
-        if (h.score > 0.6f)
+        float match = h.score;
+        if (query) {
+            Vec song = centred(store.vectors.find(h.vector)->v);
+            float sum = 0;
+            int wanted = 0;
+            for (size_t i = 0; i < DIM; ++i)
+                if ((*query)[i] > 0.85f) {
+                    sum += song[i];
+                    ++wanted;
+                }
+            if (wanted) match = 0.5f * h.score + 0.5f * sum / static_cast<float>(wanted);
+        }
+        Ranked r{h.song, 0.75f * match, match, {}};
+        if (match > 0.6f)
             r.why.push_back("strong match");
-        else if (h.score > 0.3f)
+        else if (match > 0.3f)
             r.why.push_back("good match");
         if (!lang.empty() && s.language == lang) {
             r.score += 0.10f;

@@ -38,7 +38,7 @@ void App::discoveryRoutes(httplib::Server& s) {
         for (auto& x :
              rank(r.hits, c.user,
                   static_cast<size_t>(c.body.value("limit", 15) < 1 ? 15 : std::min(40, c.body.value("limit", 15))),
-                  true))
+                  true, &e.v))
             if (x.similarity > 0.05f) {
                 json j = songJson(x.song, c.user);
                 j["match"] = std::round(x.similarity * 100) / 100;
