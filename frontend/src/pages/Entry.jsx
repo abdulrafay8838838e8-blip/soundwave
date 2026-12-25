@@ -1,24 +1,33 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { api, APP_NAME, post } from "../services/api";
+import { API, api, APP_NAME, post } from "../services/api";
 import { useAuth } from "../context/Auth";
 import { useTitle } from "../hooks/useApi";
 import { Field } from "../components/Bits";
 import Print from "../components/Print";
+import { Pause, Play } from "lucide-react";
 
 // Real values from the demo catalogue, so the landing page shows what the product actually makes.
 const R = [.5,.88,.94,.5,.05,.04,.5,.5,.05,.5,.7,.96,.5,.5,.5,.65,.5,.6,.98,.5,.5,.5,.5,.5], P = [.95,.05,.04,.6,.97,.5,.5,.5,.9,.97,.5,.9,.5,.9,.5,.5,.7,.5,.5,.5,.97,.5,.97,.5], Q = [.5,.5,.82,.5,.3,.45,.5,.97,.5,.5,.8,.9,.05,.5,.5,.5,.5,.95,.5,.5,.5,.5,.97,.5];
 const SAMPLES = [["Sad songs for a rainy evening", R, "Balcony, 6pm"], ["Something loud for the mehndi", P, "Mehndi Wali Raat"], ["Peaceful spiritual music at night", Q, "Raat Ki Dargah"]];
 export function Landing() {
-  const { state } = useAuth(); const [i, setI] = useState(0); useTitle("");
+  const { state } = useAuth(); const [pick, setPick] = useState(0), [text, setText] = useState(SAMPLES[0][0]), [live, setLive] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(""), [playing, setPlaying] = useState(null); const audio = useRef(null); useTitle("");
+  useEffect(() => { const a = new Audio(); audio.current = a; a.onended = () => setPlaying(null); a.onerror = () => { if (a.src) { setPlaying(null); setError("That song couldn't be played. Try another."); } }; return () => a.pause(); }, []);
   if (state === "in") return <Navigate to="/home" replace />;
+  const find = async (q) => { if (!q.trim()) return; audio.current.pause(); setPlaying(null); setBusy(true); setError(""); try { setLive({ q: q.trim(), ...(await post("/public/mood", { query: q.trim() })) }); } catch (e) { setLive(null); setError(e.message); } finally { setBusy(false); } };
+  const sample = (k) => { setPick(k); setText(SAMPLES[k][0]); find(SAMPLES[k][0]); };
+  const play = (r) => { const a = audio.current; if (playing === r.url) { a.pause(); setPlaying(null); return; } a.src = API + r.url; a.play().then(() => setPlaying(r.url), () => setPlaying(null)); };
   return (
     <div className="landing">
       <header><span className="logo"><img src="/icon.svg" alt="" width="30" height="30" /><span>{APP_NAME}</span></span><div className="actions"><Link className="btn quiet" to="/login">Sign in</Link><Link className="btn" to="/register">Create account</Link></div></header>
       <main>
-        <div className="hero"><div><h1>Say how it should feel. Hear what fits.</h1><p>{APP_NAME} reads your words, turns them into a pattern and plays the songs whose patterns match. Try one:</p><ul>{SAMPLES.map(([t], k) => <li key={t}><button aria-pressed={k === i} onClick={() => setI(k)}>{t}</button></li>)}</ul></div>
-          <figure><Print vector={SAMPLES[i][1]} label={`Sound print of ${SAMPLES[i][2]}`} /><figcaption>The sound print of {SAMPLES[i][2]}, a match for "{SAMPLES[i][0].toLowerCase()}".</figcaption></figure></div>
-        <div className="plain"><section><h2>Every song has a print</h2><p>Each petal is one quality: how sad, how fast, how acoustic, how much it belongs at a party. Songs that sound alike look alike.</p></section><section><h2>Listen with friends</h2><p>Open a room, share the code and hear the same song at the same time. Build playlists together and send songs in chat.</p></section><section><h2>Priced in rupees</h2><p>Listening is free. The student plan is Rs 99 a month and raises your limits. Payments are in demo mode for now.</p></section></div>
+        <div className="hero"><div><h1>Say how it should feel. Hear what fits.</h1><p>Describe a mood in your own words. No account needed to try it.</p>
+          <form className="try" role="search" onSubmit={(e) => { e.preventDefault(); setPick(-1); find(text); }}><input value={text} onChange={(e) => setText(e.target.value)} aria-label="Describe a mood" maxLength={200} /><button className="btn" disabled={busy}>{busy ? "Listening" : "Find music"}</button></form>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {live ? <ul className="try-results" aria-live="polite">{live.results.map((r) => <li key={r.url}><button onClick={() => play(r)} aria-label={`${playing === r.url ? "Pause" : "Play"} ${r.title}`}><Print vector={r.vector} />{playing === r.url ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}</button><span><b>{r.title}</b><small>{r.artist}</small></span><em>{Math.max(0, Math.round(r.match * 100))}% match</em></li>)}<li className="more-link"><Link to="/register">Create a free account to hear the rest</Link></li></ul>
+            : <ul className="samples">{SAMPLES.map(([t], k) => <li key={t}><button aria-pressed={k === pick} onClick={() => sample(k)}>{t}</button></li>)}</ul>}</div>
+          <figure><Print vector={live ? live.vector : SAMPLES[Math.max(0, pick)][1]} label={live ? `The pattern of your words: ${live.q}` : `Sound print of ${SAMPLES[Math.max(0, pick)][2]}`} /><figcaption>{live ? <>This is what "{live.q}" looks like to {APP_NAME}. Songs with a similar shape fit it.</> : <>The sound print of {SAMPLES[Math.max(0, pick)][2]}.</>}</figcaption></figure></div>
+        <div className="plain"><section><h2>Every song has a print</h2><p>Each petal is one quality: how sad, how fast, how acoustic, how much it belongs at a party. Songs that sound alike look alike.</p></section><section><h2>Listen with friends</h2><p>Open a room, share the code and hear the same song together. Vote for what plays next, build playlists as a group and send songs in chat.</p></section><section><h2>Priced in rupees</h2><p>Listening is free. The student plan is Rs 99 a month and raises your limits. Payments are in demo mode for now.</p></section><section><h2>Yours to upload</h2><p>Add your own recordings, keep them private or share them, and people find them by how they feel.</p></section></div>
       </main>
     </div>
   );

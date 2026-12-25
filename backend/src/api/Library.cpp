@@ -91,19 +91,14 @@ void App::libraryRoutes(httplib::Server& s) {
                return json{{"ok", true}, {"counted", true}};
            });
        });
-    on(s, "GET", "/library/recent", Access::SignedIn, [this]([[maybe_unused]] Ctx& c) -> json {
-#ifdef SW_HAS_LINKEDLIST
+    on(s, "GET", "/library/recent", Access::SignedIn, [this](Ctx& c) -> json {
         ReadLock l(store.mutex);
         std::vector<uint32_t> ids;
         if (auto* r = store.recents.find(c.user)) (*r)->list.forEach([&](uint32_t id) { ids.push_back(id); });
         return {{"songs", songList(ids, c.user)}};
-#else
-        throw NeedsStructure{"linked list", "LinkedList.h"};
-#endif
     });
     on(s, "GET", "/library/timeline", Access::SignedIn,
-       [this]([[maybe_unused]] Ctx& c) -> json {  // what was playing between two moments
-#ifdef SW_HAS_SKIPLIST
+       [this](Ctx& c) -> json {  // what was playing between two moments
            auto when = [&](const char* k) -> uint64_t {
                try {
                    return std::stoull(c.q(k));
@@ -122,9 +117,6 @@ void App::libraryRoutes(httplib::Server& s) {
                    return a.size() < 200;
                });
            return {{"plays", a}};
-#else
-        throw NeedsStructure{"skip list", "SkipList.h"};
-#endif
        });
     on(s, "GET", "/library/stats", Access::SignedIn, [this](Ctx& c) {
         ReadLock l(store.mutex);

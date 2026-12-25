@@ -214,9 +214,7 @@ void Store::indexSession(uint32_t id) {
 void Store::indexArtist(uint32_t id) {
     const Artist& a = *artists.get(id);
     if (!a.active) return;
-#ifdef SW_HAS_BST
     artistNames->insert(lower(a.name) + '\x01' + std::to_string(id), id);
-#endif
 }
 void Store::indexSong(uint32_t id) {
     const Song& s = *songs.get(id);
@@ -227,23 +225,18 @@ void Store::indexSong(uint32_t id) {
     songsByAlbum.add(s.album, id);
     songsByGenre.add(s.genre, id);
     songByAudio.insert(std::string(s.audioHash.begin(), s.audioHash.end()), id);
-#ifdef SW_HAS_BST
     songNames->insert(lower(s.title) + '\x01' + std::to_string(id), id);
-#endif
 }
 void Store::indexPlay(uint32_t id) {
     const Play& p = *plays.get(id);
     playsByUser.add(p.user, id);
     if (p.song < playCount.size()) ++playCount[p.song];
-#ifdef SW_HAS_SKIPLIST
     auto* line = timeline.find(p.user);
     if (!line) {
         timeline.insert(p.user, std::make_shared<SkipList<uint64_t, uint32_t>>());
         line = timeline.find(p.user);
     }
     (*line)->insert((p.atMs << 20) | (id & 0xFFFFF), id);
-#endif
-#ifdef SW_HAS_LINKEDLIST
     auto* rp = recents.find(p.user);
     if (!rp) {
         recents.insert(p.user, std::make_shared<Recents>());
@@ -256,7 +249,6 @@ void Store::indexPlay(uint32_t id) {
         r.at.insert(p.song, r.list.pushFront(p.song));
         if (r.list.size() > 40) r.at.erase(r.list.popBack());
     }
-#endif
 }
 void Store::indexLink(uint8_t kind, uint32_t id) {
     const Link& l = *linkTable(kind).get(id);
@@ -267,10 +259,8 @@ void Store::indexLink(uint8_t kind, uint32_t id) {
 
 void Store::rebuildIndexes() {
     nameFilter = std::make_unique<BloomFilter>(std::max<size_t>(1000, users.count() * 4), 0.01);
-#ifdef SW_HAS_BST
     songNames = std::make_unique<BST<std::string, uint32_t>>();
     artistNames = std::make_unique<BST<std::string, uint32_t>>();
-#endif
     for (uint32_t i = 1; i <= users.count(); ++i)
         indexUser(i);
     for (uint32_t i = 1; i <= sessions.count(); ++i)
@@ -312,11 +302,9 @@ void Store::rebuildIndexes() {
     vectors.rebuild();
     for (auto& v : vectors.items())
         if (v.status && v.song < vectorOfSong.size()) vectorOfSong[v.song] = v.id;
-#ifdef SW_HAS_GENRETREE
     genreTree = std::make_unique<GenreTree>();
     for (uint32_t i = 1; i <= genres.count(); ++i)
         if (genres.get(i)->active) genreTree->add(genres.get(i)->parent, i, genres.get(i)->name);
-#endif
     rebuildFromLog();
 }
 
@@ -325,14 +313,11 @@ void Store::rebuildIndexes() {
 void Store::rebuildFromLog() {
     eventAt.clear();
     eventsByPlaylist.clear();
-#ifdef SW_HAS_STACK
     HashTable<uint32_t, PlaylistItem> last;
-#endif
     journal.scan(FileHeader::SIZE, [&](const JournalEntry& e) {
         if (!isPlaylistEvent(e.type)) return;
         eventsByPlaylist.add(e.subject, static_cast<uint32_t>(eventAt.size()));
         eventAt.push_back(e.offset);
-#ifdef SW_HAS_STACK
         PlaylistChange c;
         c.what = e.note;
         for (auto& op : e.ops)
@@ -356,7 +341,6 @@ void Store::rebuildFromLog() {
             if (!(*st)->empty()) (*st)->pop();
         } else
             (*st)->push(c);
-#endif
     });
 }
 

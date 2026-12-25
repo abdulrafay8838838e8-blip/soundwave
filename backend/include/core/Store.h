@@ -7,7 +7,7 @@
 #include <shared_mutex>
 #include "core/Config.h"
 #include "core/Records.h"
-#include "dsa/Contracts.h"
+#include "structures/Structures.h"
 #include "storage/IndexFile.h"
 #include "storage/Journal.h"
 #include "storage/Table.h"
@@ -105,25 +105,15 @@ public:
     std::vector<uint32_t> playCount;     // by song id
     std::vector<uint32_t> vectorOfSong;  // by song id -> vector id
     std::unique_ptr<BloomFilter> nameFilter;
-#ifdef SW_HAS_STACK
     HashTable<uint32_t, std::shared_ptr<Stack<PlaylistChange>>> undo;
-#endif
-#ifdef SW_HAS_GENRETREE
     std::unique_ptr<GenreTree> genreTree;
-#endif
-#ifdef SW_HAS_BST
     std::unique_ptr<BST<std::string, uint32_t>> songNames, artistNames;
-#endif
-#ifdef SW_HAS_SKIPLIST
     HashTable<uint32_t, std::shared_ptr<SkipList<uint64_t, uint32_t>>> timeline;  // user -> (time, play)
-#endif
-#ifdef SW_HAS_LINKEDLIST
     struct Recents {
         LinkedList<uint32_t> list;
-        HashTable<uint32_t, typename LinkedList<uint32_t>::Node*> at;
+        HashTable<uint32_t, LinkedList<uint32_t>::Handle> at;
     };
     HashTable<uint32_t, std::shared_ptr<Recents>> recents;
-#endif
 
     void rebuildIndexes();
     static uint64_t linkKey(uint8_t kind, uint32_t from, uint32_t to) {

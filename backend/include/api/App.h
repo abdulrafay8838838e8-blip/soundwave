@@ -174,6 +174,8 @@ private:
     HashTable<std::string, std::vector<uint64_t>> failedLogins_;
     std::vector<uint64_t> lastSeen_;
     mutable std::mutex seenMutex_;
+    std::mutex visitorMutex_;
+    HashTable<std::string, std::pair<uint64_t, int>> visitors_;  // address -> (window start, tries)
     int lockFd_ = -1;
 };
 

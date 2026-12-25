@@ -3,7 +3,7 @@
 // Persisted in embedding_cache.bin; entries from another model version are dropped.
 #include <atomic>
 #include <mutex>
-#include "dsa/Contracts.h"
+#include "structures/Structures.h"
 #include "storage/FileUtil.h"
 #include "storage/VectorItem.h"
 

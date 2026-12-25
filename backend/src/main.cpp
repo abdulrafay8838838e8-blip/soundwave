@@ -20,12 +20,8 @@ int main() {
         std::signal(SIGPIPE, SIG_IGN);
         if (app.settings.origin.empty())
             app.store.log("SOUNDWAVE_FRONTEND_ORIGIN is not set, so browsers on other addresses will be refused");
-        int waiting = 0;
-        for (auto& d : sw::dsaTable())
-            waiting += d.state() != sw::DsaState::Student && d.number;
         app.store.log("ready on port " + std::to_string(app.settings.port) + " in " +
-                      std::to_string(int(app.store.recovery.ms)) + " ms; " + std::to_string(waiting) +
-                      " of 15 student structures still to write");
+                      std::to_string(int(app.store.recovery.ms)) + " ms");
         if (!srv.listen(app.settings.host, app.settings.port)) {
             std::cerr << "could not listen on port " << app.settings.port << "\n";
             return 1;

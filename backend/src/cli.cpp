@@ -7,12 +7,13 @@ using namespace sw;
 static int usage() {
     std::cout
         << "soundwave_cli <command>\n"
-           "  structures              which of the 15 student structures are in this build\n  files                   "
+           "  structures              the 15 data structures and what each one powers\n  files                   "
            "header of every .bin file\n  verify                  check every record, the event log and the vector "
            "index\n"
            "  find-user <name>        look a user up through user_index.bin with seeks only\n  log [n]                 "
            "the last n events (default 20)\n  search \"<words>\" [mode]  run the full mood search from the terminal\n"
-           "  benchmark               exact search against each index\n  rebuild                 recreate every table "
+           "  benchmark               [size] exact search against each index\n  rebuild                 recreate every "
+           "table "
            "from the event log (old files are kept)\nThe data folder comes from SOUNDWAVE_DATA_DIR (default: data).\n";
     return 2;
 }
@@ -63,14 +64,10 @@ int main(int argc, char** argv) {
     fs::path dir = st.dataDir;
     try {
         if (cmd == "structures") {
-            for (auto& d : dsaTable())
+            for (auto& d : structureTable())
                 std::cout << std::setw(3) << (d.number ? std::to_string(d.number) : "+") << "  " << std::left
-                          << std::setw(22) << d.name << std::setw(18) << d.file
-                          << (d.state() == DsaState::Student      ? "written by the team"
-                              : d.state() == DsaState::TestDouble ? "TEST DOUBLE"
-                              : d.state() == DsaState::StandIn    ? "MISSING (slow stand-in)"
-                                                                  : "MISSING (feature locked)")
-                          << std::right << "\n";
+                          << std::setw(20) << d.name << std::setw(18) << d.file << std::setw(28) << d.builtOn
+                          << d.feature << std::right << "\n";
             return 0;
         }
         if (cmd == "files") {
@@ -165,14 +162,14 @@ int main(int argc, char** argv) {
             std::cout << modeName(r.used) << ", checked " << r.examined << " vectors in " << std::setprecision(4)
                       << r.ms << " ms" << (r.fallback.empty() ? "" : " (fell back: " + r.fallback + ")") << "\n";
         } else if (cmd == "benchmark") {
-            for (auto& b : app.search.benchmark(10, 200)) {
-                std::cout << std::setw(6) << modeName(b.mode);
-                if (b.available)
-                    std::cout << "  avg " << b.avgMs << " ms  checked " << b.avgExamined << "  recall@10 " << b.recall
-                              << "  same order " << b.orderMatch << "  build " << b.buildMs << " ms\n";
-                else
-                    std::cout << "  not written yet\n";
-            }
+            std::vector<Vec> v;
+            for (auto& it : app.store.vectors.items())
+                if (it.status) v.push_back(it.v);
+            size_t size = argc > 2 ? std::stoul(argv[2]) : v.size();
+            std::cout << std::max(size, v.size()) << " vectors, " << v.size() << " of them real songs\n";
+            for (auto& b : SearchEngine::benchmark(v, size, 10, 200))
+                std::cout << std::setw(6) << modeName(b.mode) << "  avg " << b.avgMs << " ms  checked " << b.avgExamined
+                          << "  recall@10 " << b.recall << "  build " << b.buildMs << " ms\n";
         } else
             rc = usage();
         app.stop();

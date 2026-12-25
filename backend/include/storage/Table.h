@@ -6,7 +6,7 @@
 // Record ids are 1-based, so record id -> file offset is a single multiplication.
 // Rows are never moved; deletion is a flag inside the record.
 #include <memory>
-#include "dsa/Contracts.h"
+#include "structures/Structures.h"
 #include "storage/FileUtil.h"
 
 namespace sw {

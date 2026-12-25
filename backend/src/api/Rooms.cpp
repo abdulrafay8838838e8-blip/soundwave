@@ -7,7 +7,6 @@ namespace sw {
 using RoomPtr = std::shared_ptr<Room>;
 
 static std::vector<Room::Entry> playOrder(const Room& r) {
-#ifdef SW_HAS_HEAP
     auto first = [](const Room::Entry& a, const Room::Entry& b) {
         return a.votes.size() > b.votes.size() || (a.votes.size() == b.votes.size() && a.order < b.order);
     };
@@ -18,9 +17,6 @@ static std::vector<Room::Entry> playOrder(const Room& r) {
     while (!h.empty())
         out.push_back(h.pop());
     return out;
-#else
-    return r.queue;  // first come, first played; voting is locked
-#endif
 }
 static bool in(const Room& r, uint32_t u) {
     for (uint32_t m : r.members)
@@ -70,12 +66,7 @@ void App::roomRoutes(httplib::Server& s) {
                                       {"by", store.users.get(e.by)->display},
                                       {"votes", e.votes.size()},
                                       {"voted", e.votes.count(user) > 0}});
-#ifdef SW_HAS_HEAP
         o["voting"] = true;
-#else
-        o["voting"] = false;
-        o["votingNeeds"] = "Heap.h";
-#endif
         return o;
     };
     auto advance = [](Room& r) {
@@ -189,8 +180,7 @@ void App::roomRoutes(httplib::Server& s) {
             return view(*r, c.user);
         });
     });
-    on(s, "POST", "/rooms/:code/vote", Access::SignedIn, [this, need, view]([[maybe_unused]] Ctx& c) -> json {
-#ifdef SW_HAS_HEAP
+    on(s, "POST", "/rooms/:code/vote", Access::SignedIn, [this, need, view](Ctx& c) -> json {
         uint32_t song = c.num("songId");
         return queue->submit([&] {
             auto r = need(c, true);
@@ -202,9 +192,6 @@ void App::roomRoutes(httplib::Server& s) {
                 }
             throw notFound("That song in the queue");
         });
-#else
-        throw NeedsStructure{"heap", "Heap.h"};
-#endif
     });
     on(s, "POST", "/rooms/:code/control", Access::SignedIn, [this, need, view, advance](Ctx& c) {
         std::string a = c.str("action", 1, 10, "Action");

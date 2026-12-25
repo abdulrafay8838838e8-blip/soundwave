@@ -64,6 +64,43 @@ void App::discoveryRoutes(httplib::Server& s) {
                       {"modelMs", e.ms},
                       {"cached", e.cached}}}};
     });
+    // The landing page's live demo: three results and their audio, no account, a few tries per visitor.
+    on(s, "POST", "/public/mood", Access::Anyone, [this](Ctx& c) {
+        std::string who = c.req.remote_addr;
+        if (who == "127.0.0.1" &&
+            c.req.has_header("X-Forwarded-For")) {  // set by our own Caddy; the last entry is the one it saw
+            std::string f = c.req.get_header_value("X-Forwarded-For");
+            size_t comma = f.rfind(',');
+            who = comma == std::string::npos ? f : f.substr(comma + 1);
+        }
+        std::string q = c.str("query", 2, 200, "Search");
+        auto e = model.embed(q);
+        {
+            std::lock_guard<std::mutex> l(visitorMutex_);
+            if (visitors_.size() > 10000) visitors_ = {};
+            auto* v = visitors_.find(who);
+            if (!v || v->first + 300000 < nowMs())
+                visitors_.insert(who, {nowMs(), 1});
+            else if (++v->second > 10)
+                throw ApiError(429, "limit_reached",
+                               "That's all the free tries for now. Create an account to keep going.", 300);
+        }
+        ReadLock l(store.mutex);
+        auto r = search.search(e.v, 60, Metric::Cosine, Mode::Exact,
+                               [&](uint32_t id) { return canHear(id, 0) && !store.songs.get(id)->uploader; });
+        json a = json::array(), qv = json::array();
+        for (auto& x : rank(r.hits, 0, 3, true, &e.v)) {
+            json s = songJson(x.song, 0);
+            a.push_back({{"title", s["title"]},
+                         {"artist", s["artist"]["name"]},
+                         {"vector", s["vector"]},
+                         {"match", std::round(x.similarity * 100) / 100},
+                         {"url", "/audio/" + std::to_string(x.song) + "?t=" + ticket(x.song, 0)}});
+        }
+        for (float f : e.v)
+            qv.push_back(std::round(f * 100) / 100);
+        return json{{"vector", qv}, {"unknownWords", e.unknown}, {"results", a}};
+    });
     on(s, "GET", "/songs/:id/similar", Access::SignedIn, [this](Ctx& c) {
         ReadLock l(store.mutex);
         uint32_t id = c.id();
@@ -196,8 +233,7 @@ void App::discoveryRoutes(httplib::Server& s) {
             g.push_back(x);
         return json{{"eras", e}, {"languages", g}};
     });
-    on(s, "GET", "/artists/:id/rabbit-hole", Access::SignedIn, [this]([[maybe_unused]] Ctx& c) -> json {
-#ifdef SW_HAS_DFS
+    on(s, "GET", "/artists/:id/rabbit-hole", Access::SignedIn, [this](Ctx& c) -> json {
         ReadLock l(store.mutex);
         uint32_t id = c.id();
         if (!store.artists.get(id) || !store.artists.get(id)->active) throw notFound("That artist");
@@ -217,9 +253,6 @@ void App::discoveryRoutes(httplib::Server& s) {
                 return a.size() < 9;
             });
         return {{"trail", a}};
-#else
-        throw NeedsStructure{"depth-first search", "DFS.h"};
-#endif
     });
 
     on(s, "GET", "/home", Access::SignedIn, [this, daily](Ctx& c) {

@@ -1,4 +1,5 @@
 #include "search/SearchEngine.h"
+#include <random>
 #include "core/Error.h"
 
 namespace sw {
@@ -70,24 +71,18 @@ SearchResult SearchEngine::search(const Vec& q, size_t k, Metric metric, Mode mo
         size_t want = allow ? k * 3 : k;
         (void)want;  // over-fetch, then filter
         why = std::string("the ") + modeName(mode) + " index has not been written yet";
-#ifdef SW_HAS_KDANN
         if (mode == Mode::KD) {
             found = kd_.query(u.data(), want, examined);
             ran = true;
         }
-#endif
-#ifdef SW_HAS_BALLANN
         if (mode == Mode::Ball) {
             found = ball_.query(u.data(), want, examined);
             ran = true;
         }
-#endif
-#ifdef SW_HAS_GRAPHANN
         if (mode == Mode::Graph) {
             found = graph_.query(u.data(), want, examined);
             ran = true;
         }
-#endif
     }
     if (!ran) {
         SearchResult r = exact(q, k, metric, allow);
@@ -118,7 +113,6 @@ void SearchEngine::rebuild() {
     matrix_.clear();
     songOfRow_.clear();
     vectorOfRow_.clear();
-    builds_.clear();
     for (auto& it : db_.items())
         if (it.status) {
             Vec u = unit(it.v);
@@ -126,70 +120,85 @@ void SearchEngine::rebuild() {
             songOfRow_.push_back(it.song);
             vectorOfRow_.push_back(it.id);
         }
-    [[maybe_unused]] size_t n = songOfRow_.size();
-    [[maybe_unused]] Clock::time_point t;
-#ifdef SW_HAS_KDANN
-    t = Clock::now();
+    size_t n = songOfRow_.size();
     kd_.build(matrix_.data(), n, DIM);
-    builds_.push_back({Mode::KD, true, since(t)});
-#else
-    builds_.push_back({Mode::KD, false, 0});
-#endif
-#ifdef SW_HAS_BALLANN
-    t = Clock::now();
     ball_.build(matrix_.data(), n, DIM);
-    builds_.push_back({Mode::Ball, true, since(t)});
-#else
-    builds_.push_back({Mode::Ball, false, 0});
-#endif
-#ifdef SW_HAS_GRAPHANN
-    t = Clock::now();
     graph_.build(matrix_.data(), n, DIM);
-    builds_.push_back({Mode::Graph, true, since(t)});
-#else
-    builds_.push_back({Mode::Graph, false, 0});
-#endif
     builtFor_ = db_.revision();
 }
 
-std::vector<SearchEngine::Bench> SearchEngine::benchmark(size_t k, size_t queries) const {
+// Real song vectors first. Beyond those, each extra one is a random song with noise added, which
+// keeps the clusters a real catalogue has. The reply says how many were made up.
+std::vector<SearchEngine::Bench> SearchEngine::benchmark(std::vector<Vec> vectors, size_t size, size_t k,
+                                                         size_t queries) {
     std::vector<Bench> out;
-    std::vector<Vec> qs;
-    for (auto& it : db_.items())
-        if (it.status && qs.size() < queries) {  // stored songs, nudged so they are not exact hits
-            Vec v = it.v;
-            for (size_t i = 0; i < DIM; ++i)
-                v[i] = std::min(1.0f, std::max(0.0f, v[i] + (i % 2 ? 0.07f : -0.07f)));
-            qs.push_back(v);
-        }
-    if (qs.empty()) return out;
-    std::vector<SearchResult> truth;
-    for (auto& q : qs)
-        truth.push_back(exact(q, k, Metric::Cosine, nullptr));
-    for (Mode m : {Mode::Exact, Mode::KD, Mode::Ball, Mode::Graph}) {
-        Bench b{m, true, 0, 0, 0, 0, 0};
-        for (auto& i : builds_)
-            if (i.mode == m) {
-                b.available = i.available;
-                b.buildMs = i.ms;
-            }
-        if (b.available)
-            for (size_t i = 0; i < qs.size(); ++i) {
-                SearchResult r = search(qs[i], k, Metric::Cosine, m);
-                size_t both = 0, same = 0;
-                for (size_t x = 0; x < truth[i].hits.size(); ++x) {
-                    for (auto& h : r.hits)
-                        both += h.song == truth[i].hits[x].song;
-                    same += x < r.hits.size() && r.hits[x].song == truth[i].hits[x].song;
-                }
-                double n = double(std::max<size_t>(1, truth[i].hits.size())), c = double(qs.size());
-                b.avgMs += r.ms / c;
-                b.avgExamined += double(r.examined) / c;
-                b.recall += double(both) / n / c;
-                b.orderMatch += double(same) / n / c;
-            }
-        out.push_back(b);
+    if (vectors.empty()) return out;
+    std::mt19937 rng(7);
+    std::normal_distribution<float> noise(0, 0.12f);
+    auto near = [&](size_t i) {
+        Vec v = vectors[i];
+        for (float& f : v)
+            f = std::min(1.0f, std::max(0.0f, f + noise(rng)));
+        return v;
+    };
+    size_t real = vectors.size();
+    while (vectors.size() < size)
+        vectors.push_back(near(rng() % real));
+    std::vector<float> matrix, asked;
+    for (auto& v : vectors) {
+        Vec u = unit(v);
+        matrix.insert(matrix.end(), u.begin(), u.end());
     }
+    for (size_t i = 0; i < queries; ++i) {
+        Vec u = unit(near(rng() % real));
+        asked.insert(asked.end(), u.begin(), u.end());
+    }
+    const size_t n = vectors.size();
+    KDANN kd;
+    BallANN ball;
+    GraphANN graph;
+    std::vector<std::vector<Neighbour>> truth;
+    auto measure = [&](Mode mode, auto build, auto query) {
+        Bench b{mode, 0, 0, 0, 0, 0};
+        auto t = Clock::now();
+        build();
+        b.buildMs = since(t);
+        for (size_t i = 0; i < queries; ++i) {
+            size_t examined = 0;
+            t = Clock::now();
+            std::vector<Neighbour> r = query(&asked[i * DIM], examined);
+            b.avgMs += since(t) / double(queries);
+            b.avgExamined += double(examined) / double(queries);
+            if (mode == Mode::Exact) truth.push_back(r);
+            double both = 0, same = 0, c = double(truth[i].size() * queries);
+            for (size_t x = 0; x < truth[i].size(); ++x) {
+                for (auto& h : r)
+                    both += h.index == truth[i][x].index;
+                same += x < r.size() && r[x].index == truth[i][x].index;
+            }
+            b.recall += both / c;
+            b.orderMatch += same / c;
+        }
+        out.push_back(b);
+    };
+    measure(
+        Mode::Exact, [] {},
+        [&](const float* q, size_t& examined) {
+            TopK best(k);
+            for (size_t i = 0; i < n; ++i)
+                best.offer(static_cast<uint32_t>(i), squaredDistance(q, &matrix[i * DIM], DIM));
+            examined = n;
+            return best.sorted();
+        });
+    measure(
+        Mode::KD, [&] { kd.build(matrix.data(), n, DIM); },
+        [&](const float* q, size_t& e) { return kd.query(q, k, e); });
+    measure(
+        Mode::Ball, [&] { ball.build(matrix.data(), n, DIM); },
+        [&](const float* q, size_t& e) { return ball.query(q, k, e); });
+    measure(
+        Mode::Graph, [&] { graph.build(matrix.data(), n, DIM); },
+        [&](const float* q, size_t& e) { return graph.query(q, k, e); });
     return out;
 }
 

@@ -138,8 +138,7 @@ void App::socialRoutes(httplib::Server& s) {
                              {"song", songJson(e.song, c.user)}});
         return json{{"events", a}};
     });
-    on(s, "GET", "/friends/suggestions", Access::SignedIn, [this]([[maybe_unused]] Ctx& c) -> json {
-#ifdef SW_HAS_BFS
+    on(s, "GET", "/friends/suggestions", Access::SignedIn, [this](Ctx& c) -> json {
         ReadLock l(store.mutex);
         json a = json::array();
         bfs(
@@ -155,13 +154,9 @@ void App::socialRoutes(httplib::Server& s) {
                 return a.size() < 20;
             });
         return {{"users", a}};
-#else
-        throw NeedsStructure{"breadth-first search", "BFS.h"};
-#endif
     });
     on(s, "GET", "/friends/path/:id", Access::SignedIn,
-       [this]([[maybe_unused]] Ctx& c) -> json {  // shortest chain of follows between two people
-#ifdef SW_HAS_BFS
+       [this](Ctx& c) -> json {  // shortest chain of follows between two people
            ReadLock l(store.mutex);
            uint32_t goal = c.id();
            needUser(goal, c.user);
@@ -183,9 +178,6 @@ void App::socialRoutes(httplib::Server& s) {
                    path.push_back(userJson(p[i], 0));
            }
            return {{"found", found}, {"path", path}};
-#else
-        throw NeedsStructure{"breadth-first search", "BFS.h"};
-#endif
        });
 }
 }  // namespace sw

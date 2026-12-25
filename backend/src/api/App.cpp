@@ -186,7 +186,7 @@ void App::handle(const httplib::Request& req, httplib::Response& res, Access acc
         if (!c.admin && !always) {
             if (mode == 2)
                 throw ApiError(503, "paused", "SOUNDWAVE is paused by an admin. Please check back soon.", 30);
-            if (mode == 1 && mutates && req.path != "/search/semantic")
+            if (mode == 1 && mutates && req.path != "/search/semantic" && req.path != "/public/mood")
                 throw ApiError(423, "read_only",
                                "SOUNDWAVE is read-only right now. You can listen and browse, but changes are off.", 30);
         }
@@ -205,16 +205,6 @@ void App::handle(const httplib::Request& req, httplib::Response& res, Access acc
             res.set_content(out.dump(-1, ' ', false, json::error_handler_t::replace), "application/json");
     } catch (const ApiError& e) {
         sendError(res, e.status, e.code, e.what(), e.retryAfterSec);
-    } catch (const NeedsStructure& e) {
-        res.status = 501;
-        res.set_content(
-            json{{"error",
-                  {{"code", "needs_structure"},
-                   {"structure", e.structure},
-                   {"file", std::string("backend/include/student/") + e.file},
-                   {"message", std::string("This feature is waiting for the team's own ") + e.structure + "."}}}}
-                .dump(),
-            "application/json");
     } catch (const json::exception&) {
         sendError(res, 400, "invalid_input", "One of the values sent has the wrong type.");
     } catch (const CorruptData& e) {

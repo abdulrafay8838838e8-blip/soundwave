@@ -1,7 +1,7 @@
 #pragma once
 // Query text -> sparse input features. Steps: normalize, tokenize, mark negation,
 // look up words and word pairs in the vocabulary, hash letter trigrams.
-#include "dsa/Contracts.h"
+#include "structures/Structures.h"
 #include "storage/Bytes.h"
 
 namespace sw {

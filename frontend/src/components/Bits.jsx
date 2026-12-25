@@ -1,14 +1,10 @@
 import { Link } from "react-router-dom";
-import { Lock } from "lucide-react";
 import { API } from "../services/api";
 
 export const Loading = ({ what = "Loading" }) => <div className="loading" role="status"><span className="spin" aria-hidden="true" />{what}</div>;
 export function Problem({ error, retry }) {
-  if (error?.code === "needs_structure") return <Locked name={error.structure} file={error.file} />;
   return <div className="note bad" role="alert"><p>{error?.message || "Something went wrong."}</p>{retry && <button className="btn quiet" onClick={retry}>Try again</button>}</div>;
 }
-// Shown where a feature is waiting for one of the team's own data structures.
-export const Locked = ({ name, file, children }) => <div className="note locked"><Lock aria-hidden="true" /><p>{children || "This part isn't switched on yet."} <span>It needs the team's own {name} ({(file || "").split("/").pop()}).</span></p></div>;
 export const Empty = ({ title, children }) => <div className="empty"><h3>{title}</h3><p>{children}</p></div>;
 export function Load({ q, children, what }) {
   if (q.loading) return <Loading what={what} />;

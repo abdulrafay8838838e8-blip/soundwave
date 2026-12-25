@@ -146,7 +146,16 @@ int main() {
         CHECK(ok);
         auto k = e.search(q, 10, Metric::Cosine, Mode::KD);
         CHECK(k.hits.size() == 10);
-        if (!e.builds()[0].available) CHECK(k.used == Mode::Exact && !k.fallback.empty());
+        bool same = true;
+        for (Mode m : {Mode::KD, Mode::Ball}) {
+            auto z = e.search(q, 10, Metric::Cosine, m);
+            same &= z.used == m && z.fallback.empty();
+            for (size_t i = 0; i < 10; ++i)
+                same &= z.hits[i].song == x.hits[i].song;
+        }
+        CHECK(same);
+        auto old = e.search(q, 10, Metric::Euclidean, Mode::Ball);
+        CHECK(old.used == Mode::Exact && !old.fallback.empty());
         auto f = e.search(q, 5, Metric::Euclidean, Mode::Exact, [](uint32_t song) { return song % 2 == 0; });
         ok = f.hits.size() == 5;
         for (auto& h : f.hits)

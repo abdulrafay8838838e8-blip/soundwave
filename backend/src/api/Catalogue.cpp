@@ -115,13 +115,8 @@ void App::catalogueRoutes(httplib::Server& s) {
                          {"depth", depth},
                          {"songs", store.songsByGenre.of(id).size()}});
         };
-#ifdef SW_HAS_GENRETREE
         store.genreTree->preorder(1, [&](uint32_t id, const std::string&, int depth) { one(id, depth); });
         return json{{"tree", true}, {"genres", a}};
-#else
-        for (uint32_t i = 1; i <= store.genres.count(); ++i) if (!store.songsByGenre.of(i).empty()) one(i, 0);
-        return json{{"tree", false}, {"needs", "GenreTree.h"}, {"genres", a}};
-#endif
     });
     on(s, "GET", "/genres/:id/songs", Access::SignedIn, [this](Ctx& c) {
         ReadLock l(store.mutex);
@@ -131,19 +126,14 @@ void App::catalogueRoutes(httplib::Server& s) {
         std::string path = g->name;
         for (uint32_t p = g->parent; p; p = store.genres.get(p)->parent)
             path = store.genres.get(p)->name + " / " + path;
-#ifdef SW_HAS_GENRETREE
         store.genreTree->preorder(c.id(), [&](uint32_t id, const std::string&, int) {
             for (uint32_t x : store.songsByGenre.of(id))
                 ids.push_back(x);
         });
-#else
-        ids = store.songsByGenre.of(c.id());
-#endif
         return json{{"id", c.id()}, {"name", g->name}, {"path", path}, {"songs", songList(ids, c.user)}};
     });
 
-    on(s, "GET", "/browse", Access::SignedIn, [this]([[maybe_unused]] Ctx& c) -> json {  // A to Z, by first letters
-#ifdef SW_HAS_BST
+    on(s, "GET", "/browse", Access::SignedIn, [this](Ctx& c) -> json {  // A to Z, by first letters
         ReadLock l(store.mutex);
         std::string from = lower(c.q("from")), type = c.q("type", "songs");
         size_t limit = static_cast<size_t>(c.qInt("limit", 40, 1, 100));
@@ -159,13 +149,7 @@ void App::catalogueRoutes(httplib::Server& s) {
                 if (canHear(id, c.user)) a.push_back(songJson(id, c.user));
                 return a.size() < limit;
             });
-        return {{"type", type},
-                {"from", from},
-                {"results", a},
-                {"treeHeight", type == "artists" ? store.artistNames->height() : store.songNames->height()}};
-#else
-        throw NeedsStructure{"binary search tree", "BST.h"};
-#endif
+        return {{"type", type}, {"from", from}, {"results", a}};
     });
 
     // Name search: plain text matching, and described that way in the interface.

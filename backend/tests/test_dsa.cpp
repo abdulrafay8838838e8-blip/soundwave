@@ -1,5 +1,4 @@
-// Behaviour every student structure must have. A section runs as soon as its file exists in
-// backend/include/student; missing structures are listed, never counted as passed.
+// Every data structure, checked against trusted references under thousands of random operations.
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -7,7 +6,7 @@
 #include <random>
 #include <set>
 #include "check.h"
-#include "dsa/Contracts.h"
+#include "structures/Structures.h"
 using namespace sw;
 
 struct Counted {
@@ -44,7 +43,6 @@ void mapLike(M& m, int n, unsigned seed) {  // random work, compared with a trus
 }
 
 int main() {
-#ifdef SW_HAS_DYNARRAY
     SECTION("DynArray");
     {
         DynArray<Counted> a;
@@ -77,8 +75,6 @@ int main() {
         CHECK(*m[39] == 39);
     }
     CHECK(Counted::live == 0);
-#endif
-#ifdef SW_HAS_STACK
     SECTION("Stack");
     {
         Stack<std::string> s;
@@ -91,8 +87,6 @@ int main() {
             ok &= s.pop() == std::to_string(i);
         CHECK(ok && s.empty());
     }
-#endif
-#ifdef SW_HAS_CIRCULARQUEUE
     SECTION("CircularQueue");
     {
         CircularQueue<int> q(4);
@@ -125,8 +119,6 @@ int main() {
         t.reset();
         CHECK(s.use_count() == 1);
     }
-#endif
-#ifdef SW_HAS_SORT
     SECTION("Sort");
     {
         auto lt = [](int a, int b) {
@@ -146,8 +138,6 @@ int main() {
             CHECK(a == b);
         }
     }  // already-sorted input catches a naive quicksort pivot
-#endif
-#ifdef SW_HAS_HEAP
     SECTION("Heap");
     {
         auto big = [](int a, int b) {
@@ -168,14 +158,12 @@ int main() {
             ok &= h.pop() == v;
         CHECK(ok && h.empty());
     }
-#endif
-#ifdef SW_HAS_LINKEDLIST
     SECTION("LinkedList");
     {
         LinkedList<int> l;
-        auto* a = l.pushFront(1);
+        auto a = l.pushFront(1);
         l.pushFront(2);
-        auto* c = l.pushFront(3);
+        auto c = l.pushFront(3);
         auto s = [&] {
             std::string o;
             l.forEach([&](int v) { o += std::to_string(v); });
@@ -192,8 +180,6 @@ int main() {
         l.pushFront(9);
         CHECK(s() == "9");
     }
-#endif
-#ifdef SW_HAS_GENRETREE
     SECTION("GenreTree");
     {
         GenreTree t;
@@ -213,8 +199,6 @@ int main() {
         CHECK(o == "24");
         CHECK(t.size() == 4);
     }
-#endif
-#ifdef SW_HAS_BST
     SECTION("BST");
     {
         BST<uint32_t, uint32_t> t;
@@ -233,8 +217,6 @@ int main() {
         n.range("", "\xff", [&](const std::string&, uint32_t) { return ++c < 3; });
         CHECK(c == 3);
     }
-#endif
-#ifdef SW_HAS_AVLTREE
     SECTION("AVLTree");
     {
         AVLTree<uint32_t, uint32_t> t;
@@ -255,8 +237,6 @@ int main() {
         s = AVLTree<uint32_t, uint32_t>();
         CHECK(s.size() == 0);
     }  // sorted input: only rotations keep this short
-#endif
-#ifdef SW_HAS_HASHTABLE
     SECTION("HashTable");
     {
         HashTable<uint32_t, uint32_t> t;
@@ -292,14 +272,10 @@ int main() {
         s = HashTable<std::string, std::vector<uint32_t>>();
         CHECK(s.size() == 0);
     }
-#endif
-#if defined(SW_HAS_BFS) || defined(SW_HAS_DFS)
     std::vector<std::vector<uint32_t>> g{{1, 2}, {3}, {3, 4}, {0, 5}, {}, {}, {0}};
-    [[maybe_unused]] auto nb = [&](uint32_t u) {
+    auto nb = [&](uint32_t u) {
         return g[u];
     };
-#endif
-#ifdef SW_HAS_BFS
     SECTION("BFS");
     {
         std::string o;
@@ -318,8 +294,6 @@ int main() {
         bfs(0, 9, nb, [&](uint32_t, int, uint32_t) { return ++n < 2; });
         CHECK(n == 2);
     }
-#endif
-#ifdef SW_HAS_DFS
     SECTION("DFS");
     {
         std::string o;
@@ -338,8 +312,6 @@ int main() {
         });
         CHECK(o == "012");
     }
-#endif
-#ifdef SW_HAS_HUFFMAN
     SECTION("Huffman");
     {
         std::mt19937 r(13);
@@ -356,12 +328,8 @@ int main() {
         cases.push_back(all);
         for (auto& c : cases)
             CHECK(huffmanDecode(huffmanEncode(c), c.size()) == c);
-#ifndef SW_TEST_DOUBLES
         CHECK(huffmanEncode(text).size() < text.size() * 6 / 10);
-#endif
     }
-#endif
-#ifdef SW_HAS_BLOOMFILTER
     SECTION("BloomFilter");
     {
         BloomFilter b(5000, 0.01);
@@ -377,8 +345,6 @@ int main() {
         std::cout << "  false positives: " << fp / 100.0 << "% (target 1%)\n";
         CHECK(fp < 300);
     }
-#endif
-#ifdef SW_HAS_SKIPLIST
     SECTION("SkipList");
     {
         SkipList<uint32_t, uint32_t> s;
@@ -396,8 +362,6 @@ int main() {
         t.range(0, 99999, [&](uint64_t, uint32_t) { return ++n < 4; });
         CHECK(n == 4);
     }
-#endif
-#if defined(SW_HAS_KDANN) || defined(SW_HAS_BALLANN) || defined(SW_HAS_GRAPHANN)
     std::mt19937 rr(19);
     std::normal_distribution<float> nd;
     const size_t N = 3000, D = 24;
@@ -412,7 +376,7 @@ int main() {
         for (float x : v)
             m.push_back(x / std::sqrt(s));
     }
-    [[maybe_unused]] auto recall = [&](auto& ix, const char* name) {
+    auto recall = [&](auto& ix, const char* name) {
         ix.build(m.data(), N, D);
         double hit = 0, ex = 0;
         for (size_t q = 0; q < 50; ++q) {
@@ -442,37 +406,20 @@ int main() {
         CHECK(ix.query(m.data(), 5, e).empty());
         return hit / 500;
     };
-#endif
-#ifdef SW_HAS_KDANN
     SECTION("KDANN");
     {
         KDANN x;
         CHECK(recall(x, "KD-tree") >= 0.8);
     }
-#endif
-#ifdef SW_HAS_BALLANN
     SECTION("BallANN");
     {
         BallANN x;
         CHECK(recall(x, "ball tree") >= 0.8);
     }
-#endif
-#ifdef SW_HAS_GRAPHANN
     SECTION("GraphANN");
     {
         GraphANN x;
         CHECK(recall(x, "graph") >= 0.8);
     }
-#endif
-    int missing = 0;
-    for (auto& d : dsaTable())
-        if (!d.present) {
-            std::cout << "  not written yet: " << d.file << "\n";
-            ++missing;
-        }
-#ifdef SW_TEST_DOUBLES
-    std::cout << "NOTE: this build uses test doubles. It says nothing about the team's structures.\n";
-#endif
-    if (missing) std::cout << missing << " structures still to write (not counted as passes)\n";
     return finish();
 }

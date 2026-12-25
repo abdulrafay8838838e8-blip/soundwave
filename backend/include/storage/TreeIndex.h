@@ -1,7 +1,7 @@
 #pragma once
 // The diagram's "ID Index" box: vector id -> slot in the dynamic array, balanced by the
 // students' AVL tree. Ids and slots differ because a deleted vector's slot is reused.
-#include "dsa/Contracts.h"
+#include "structures/Structures.h"
 namespace sw {
 class TreeIndex {
 public:

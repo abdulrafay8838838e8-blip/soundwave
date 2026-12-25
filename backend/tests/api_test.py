@@ -53,9 +53,13 @@ try:
         time.sleep(.05)
     check(r["state"] == "finished" and r["added"] == 40 and not r["failed"], "import", r)
     call("POST", "/admin/import", {}, admin); time.sleep(1); _, r = call("GET", "/admin/import", token=admin); check(r["added"] == 0 and len(r["duplicates"]) == 40, "second import only finds duplicates", r)
-    full = {s["name"]: s["state"] for s in call("GET", "/admin/structures", token=admin)[1]["structures"]}
-    locked = lambda n: full[n] == "locked"
-    def gated(name, st, r, ok, label): check((st == 501 and r["error"]["code"] == "needs_structure") if locked(name) else ok(), label + (" (locked)" if locked(name) else ""), (st, r))
+    def gated(name, st, r, ok, label): check(st == 200 and ok(), label, (st, r))
+
+    section("visitors can try it before signing up")
+    st, r = call("POST", "/public/mood", {"query": "sad songs for a rainy evening"}); check(st == 200 and len(r["results"]) == 3 and r["results"][0]["title"] == "Balcony, 6pm", "try a mood without an account", r)
+    st, body = call("GET", r["results"][0]["url"]); check(st == 200 and len(body) > 10000, "and hear it"); check(call("GET", "/songs/1")[0] == 401 and call("POST", "/public/mood", {"query": "xqzv"})[0] == 422, "nothing else is open")
+    codes = [call("POST", "/public/mood", {"query": "calm night"})[0] for _ in range(12)]; check(codes[0] == 200 and codes[-1] == 429, "visitor limit", codes)
+    st, r = call("POST", "/admin/benchmark", {"vectors": 3000}, admin); b = {x["mode"]: x for x in r["results"]}; check(b["kd"]["recallAt10"] > .999 and b["ball"]["recallAt10"] > .999 and b["graph"]["recallAt10"] > .9 and b["graph"]["avgChecked"] < b["exact"]["avgChecked"], "indexes on 3,000 vectors", r); print("  " + "; ".join(f"{m} {x['avgMs']:.3f} ms, checked {x['avgChecked']:.0f}, recall {x['recallAt10']:.3f}" for m, x in b.items()))
 
     section("accounts and sessions")
     a, aid, code = user("ayesha"); b, bid, _ = user("bilal"); d, did, _ = user("dania")
@@ -79,11 +83,10 @@ try:
     check(call("GET", f"/songs/{ids['Dam Dam']}/stream")[0] == 401, "stream needs sign-in")
     for q, want in {"I want sad songs for a rainy evening.": "Balcony, 6pm", "Give me songs for an intense gym session.": "Deadlift", "peaceful spiritual music at night": "Raat Ki Dargah"}.items():
         st, r = call("POST", "/search/semantic", {"query": q}, a); top = [s["title"] for s in r["results"][:3]]; check(want in top, q, top)
-    st, r = call("POST", "/search/semantic", {"query": "Give me songs for an intense gym session.", "mode": "kd"}, a); check(r["stats"]["cached"] and r["stats"]["modeUsed"] == ("exact" if locked("KD-tree index") else "kd") and bool(r["stats"]["fallback"]) == locked("KD-tree index"), "cache hit; index or honest fallback", r["stats"])
+    st, r = call("POST", "/search/semantic", {"query": "Give me songs for an intense gym session.", "mode": "kd"}, a); check(r["stats"]["cached"] and r["stats"]["modeUsed"] == "kd" and not r["stats"]["fallback"], "cache hit, KD-tree index used", r["stats"])
     check(call("POST", "/search/semantic", {"query": "xqzv blorp"}, a)[0] == 422, "nonsense refused"); check(call("POST", "/search/semantic", {"query": "calm", "mode": "magic"}, a)[0] == 400, "bad mode")
     st, r = call("GET", "/browse?from=k", token=a); gated("Binary search tree", st, r, lambda: [s["title"] for s in r["results"]] == sorted(t for t in ids if t.lower().startswith("k")), "A-Z")
-    _, r = call("GET", "/genres", token=a); g = {x["name"]: x for x in r["genres"]}; check(r["tree"] != locked("Tree traversal"), "genres")
-    if r["tree"]: check(g["Metal"]["depth"] == 3 and len(call("GET", f"/genres/{g['Guitars']['id']}/songs", token=a)[1]["songs"]) > len(call("GET", f"/genres/{g['Rock']['id']}/songs", token=a)[1]["songs"]) > 2, "subtree songs")
+    _, r = call("GET", "/genres", token=a); g = {x["name"]: x for x in r["genres"]}; check(g["Metal"]["depth"] == 3 and len(call("GET", f"/genres/{g['Guitars']['id']}/songs", token=a)[1]["songs"]) > len(call("GET", f"/genres/{g['Rock']['id']}/songs", token=a)[1]["songs"]) > 2, "subtree songs")
     st, r = call("GET", "/artists/1/rabbit-hole", token=a); gated("DFS", st, r, lambda: len(r["trail"]) == 9 and r["trail"][3]["depth"] == 3, "rabbit hole")
 
     section("library and history")
@@ -95,7 +98,7 @@ try:
     _, r = call("GET", "/history", token=a); check([p["song"]["id"] for p in r["plays"]] == [s1, s3, s2, s1], "history order")
     st, r = call("GET", "/library/recent", token=a); gated("Linked list", st, r, lambda: [x["id"] for x in r["songs"]] == [s1, s3, s2], "recent without repeats")
     st, r = call("GET", f"/library/timeline?from={t0}&to={t0 + 9999999}", token=a); gated("Skip list", st, r, lambda: [p["song"]["id"] for p in r["plays"]] == [s1, s2, s3, s1], "time machine")
-    st, r = call("POST", "/library/snapshots", {}, a); snap = r.get("id"); gated("Huffman coding", st, r, lambda: len(call("GET", f"/library/snapshots/{snap}", token=a)[1]["plays"]) == 4 and call("GET", f"/library/snapshots/{snap}", token=b)[0] == 404, "snapshot round trip, private")
+    st, r = call("POST", "/library/snapshots", {}, a); snap = r.get("id"); gated("Huffman coding", st, r, lambda: r["compressedBytes"] > 0 and len(call("GET", f"/library/snapshots/{snap}", token=a)[1]["plays"]) == 4 and call("GET", f"/library/snapshots/{snap}", token=b)[0] == 404, "snapshot round trip, private")
     check(call("GET", "/home", token=a)[1]["trending"] and call("GET", "/discover/daily", token=a)[1]["basis"] == "taste", "home and daily picks")
 
     section("playlists")
@@ -105,7 +108,7 @@ try:
     items = [i["itemId"] for i in call("GET", f"/playlists/{p}", token=a)[1]["items"]]; st, _ = call("PUT", f"/playlists/{p}/order", {"items": items[::-1]}, a); order = lambda: [i["song"]["id"] for i in call("GET", f"/playlists/{p}", token=a)[1]["items"]]; check(st == 200 and order() == [s3, s2, s1], "reorder")
     check(call("PUT", f"/playlists/{p}/order", {"items": items[:2]}, a)[0] == 409, "stale reorder refused"); call("DELETE", f"/playlists/{p}/songs/{s2}", token=a); check(order() == [s3, s1], "remove")
     st, r = call("POST", f"/playlists/{p}/undo", {}, a); gated("Stack", st, r, lambda: order() == [s3, s2, s1], "undo the removal")
-    if not locked("Stack"): call("POST", f"/playlists/{p}/undo", {}, a); check(order() == [s1, s2, s3], "undo the reorder")
+    call("POST", f"/playlists/{p}/undo", {}, a); check(order() == [s1, s2, s3], "undo the reorder")
     check(call("POST", f"/playlists/{p}/songs", {"songId": 5}, b)[0] == 404, "outsider can't edit"); check(call("POST", f"/playlists/{p}/editors", {"username": "bilal"}, a)[0] == 200 and call("POST", f"/playlists/{p}/songs", {"songId": 5}, b)[0] == 200, "invited editor can")
     check(call("DELETE", f"/playlists/{p}", token=b)[0] == 403, "editor can't delete"); ev = call("GET", f"/playlists/{p}/history", token=a)[1]["events"]; check(ev[0]["who"] == "Bilal" and ev[-1]["what"] == "created the playlist", "history from the event log", ev[:1])
 
@@ -133,7 +136,7 @@ try:
     _, r = call("POST", "/rooms", {"name": "Friday", "songId": s1}, a); rc = r["code"]; check(call("GET", "/rooms", token=b)[1]["rooms"] == [], "unlisted by default"); call("POST", f"/rooms/{rc}/join", {}, b)
     call("POST", f"/rooms/{rc}/control", {"action": "play"}, a); time.sleep(.5); _, r = call("GET", f"/rooms/{rc}", token=b); check(r["playing"] and 300 < r["positionMs"] < 3000 and len(r["members"]) == 2, "shared position", r["positionMs"]); check(call("POST", f"/rooms/{rc}/control", {"action": "pause"}, b)[0] == 403, "only the host controls")
     for s in (s2, s3): call("POST", f"/rooms/{rc}/queue", {"songId": s}, b)
-    st, r = call("POST", f"/rooms/{rc}/vote", {"songId": s3}, b); gated("Heap", st, r, lambda: r["queue"][0]["song"]["id"] == s3, "votes reorder the queue"); _, r = call("POST", f"/rooms/{rc}/control", {"action": "next", "songId": s1}, a); nxt = r["song"]["id"]; check(nxt == (s2 if locked("Heap") else s3), "next song"); _, r = call("POST", f"/rooms/{rc}/control", {"action": "next", "songId": s1}, a); check(r["song"]["id"] == nxt, "late 'ended' event can't skip twice")
+    st, r = call("POST", f"/rooms/{rc}/vote", {"songId": s3}, b); gated("Heap", st, r, lambda: r["queue"][0]["song"]["id"] == s3, "votes reorder the queue"); _, r = call("POST", f"/rooms/{rc}/control", {"action": "next", "songId": s1}, a); nxt = r["song"]["id"]; check(nxt == s3, "next song"); _, r = call("POST", f"/rooms/{rc}/control", {"action": "next", "songId": s1}, a); check(r["song"]["id"] == nxt, "late 'ended' event can't skip twice")
     call("PUT", "/admin/config", {"max_room_members": 2}, admin); check(call("POST", f"/rooms/{rc}/join", {}, admin)[1]["error"]["code"] == "room_full", "room is full"); call("POST", f"/rooms/{rc}/leave", {}, a); check(call("GET", f"/rooms/{rc}", token=b)[1]["isHost"], "host passes on")
 
     section("uploads")

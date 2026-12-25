@@ -154,37 +154,34 @@ void App::adminRoutes(httplib::Server& s) {
     });
     on(s, "GET", "/admin/structures", Access::Admin, [](Ctx&) {
         json a = json::array();
-        for (auto& d : dsaTable()) {
-            const char* st = d.state() == DsaState::Student      ? "student"
-                             : d.state() == DsaState::TestDouble ? "test-double"
-                             : d.state() == DsaState::StandIn    ? "stand-in"
-                                                                 : "locked";
+        for (auto& d : structureTable())
             a.push_back({{"number", d.number},
                          {"name", d.name},
                          {"file", d.file},
+                         {"builtOn", d.builtOn},
                          {"feature", d.feature},
-                         {"usedIn", d.where},
-                         {"state", st}});
-        }
+                         {"usedIn", d.where}});
         return json{{"structures", a}};
     });
-    on(s, "POST", "/admin/benchmark", Access::Admin, [this](Ctx&) {  // runs now, on the real vectors
-        ReadLock l(store.mutex);
-        json a = json::array();
-        for (auto& b : search.benchmark(10, 200)) {
-            json j = {{"mode", modeName(b.mode)}, {"available", b.available}};
-            if (b.available) {
-                j["avgMs"] = b.avgMs;
-                j["avgChecked"] = b.avgExamined;
-                j["recallAt10"] = b.recall;
-                j["sameOrder"] = b.orderMatch;
-                j["buildMs"] = b.buildMs;
-            }
-            a.push_back(j);
+    on(s, "POST", "/admin/benchmark", Access::Admin, [this](Ctx& c) {  // measured now, off the lock
+        size_t size = c.body.contains("vectors") ? c.num("vectors") : 0;
+        if (size > 20000) throw badInput("Use up to 20,000 vectors.");
+        std::vector<Vec> v;
+        {
+            ReadLock l(store.mutex);
+            for (auto& it : store.vectors.items())
+                if (it.status) v.push_back(it.v);
         }
-        return json{{"vectors", store.vectors.size()},
-                    {"queries", std::min<size_t>(200, store.vectors.size())},
-                    {"results", a}};
+        size_t real = v.size(), total = std::max(size, real), queries = 200;
+        json a = json::array();
+        for (auto& b : SearchEngine::benchmark(std::move(v), total, 10, queries))
+            a.push_back({{"mode", modeName(b.mode)},
+                         {"avgMs", b.avgMs},
+                         {"avgChecked", b.avgExamined},
+                         {"recallAt10", b.recall},
+                         {"sameOrder", b.orderMatch},
+                         {"buildMs", b.buildMs}});
+        return json{{"vectors", total}, {"synthetic", total - real}, {"queries", queries}, {"results", a}};
     });
     on(s, "GET", "/admin/reports", Access::Admin, [this](Ctx&) {
         ReadLock l(store.mutex);

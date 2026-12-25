@@ -191,11 +191,9 @@ void Importer::run(Store& s, SearchEngine& engine, const Embedding&, const fs::p
             });
         }
         submit([&] {
-#ifdef SW_HAS_GENRETREE
             s.genreTree = std::make_unique<GenreTree>();
             for (uint32_t i = 1; i <= s.genres.count(); ++i)
                 s.genreTree->add(s.genres.get(i)->parent, i, s.genres.get(i)->name);
-#endif
         });
         edit([&](Report& r) { r.state = cancel_ ? "cancelled" : "finished"; });
     } catch (const std::exception& e) {

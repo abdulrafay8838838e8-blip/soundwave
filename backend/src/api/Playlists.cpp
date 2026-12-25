@@ -8,18 +8,16 @@ void App::playlistRoutes(httplib::Server& s) {
             throw forbidden("Only the owner and invited editors can change this playlist.");
         return *store.playlists.get(id);
     };
-    [[maybe_unused]] auto remember = [this](uint32_t playlist, PlaylistChange change) {
+    auto remember = [this](uint32_t playlist, PlaylistChange change) {
         (void)playlist;
         (void)change;
         (void)this;
-#ifdef SW_HAS_STACK
         auto* st = store.undo.find(playlist);
         if (!st) {
             store.undo.insert(playlist, std::make_shared<Stack<PlaylistChange>>());
             st = store.undo.find(playlist);
         }
         (*st)->push(change);
-#endif
     };
 
     on(s, "GET", "/playlists", Access::SignedIn, [this](Ctx& c) {
@@ -78,13 +76,9 @@ void App::playlistRoutes(httplib::Server& s) {
         o["editors"] = json::array();
         for (uint32_t u : store.linkedTo(PlaylistEditor, id))
             o["editors"].push_back(userJson(u, 0));
-#ifdef SW_HAS_STACK
         auto* st = store.undo.find(id);
         o["undoAvailable"] = st && !(*st)->empty();
         o["undoWhat"] = st && !(*st)->empty() ? (*st)->top().what : "";
-#else
-        o["undoAvailable"] = false; o["undoNeeds"] = "Stack.h";
-#endif
         return o;
     });
     on(s, "PUT", "/playlists/:id", Access::SignedIn, [this, need](Ctx& c) {
@@ -214,8 +208,7 @@ void App::playlistRoutes(httplib::Server& s) {
             return json{{"ok", true}};
         });
     });
-    on(s, "POST", "/playlists/:id/undo", Access::SignedIn, [this, need]([[maybe_unused]] Ctx& c) -> json {
-#ifdef SW_HAS_STACK
+    on(s, "POST", "/playlists/:id/undo", Access::SignedIn, [this, need](Ctx& c) -> json {
         uint32_t id = c.id();
         return queue->submit([&] {
             Playlist p = need(id, c.user, true);
@@ -232,9 +225,6 @@ void App::playlistRoutes(httplib::Server& s) {
             t.commit();
             return json{{"ok", true}, {"undid", ch.what}};
         });
-#else
-        throw NeedsStructure{"stack", "Stack.h"};
-#endif
     });
     on(s, "GET", "/playlists/:id/history", Access::SignedIn,
        [this, need](Ctx& c) {  // read straight from activity_log.bin through its offset table
