@@ -4,7 +4,8 @@
 set -euo pipefail
 HOST=$1; API=$2; SRC=$(cd "$(dirname "$0")" && pwd)
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -q && apt-get install -yq caddy ufw
+APT="apt-get -o DPkg::Lock::Timeout=300 -yq"
+$APT update >/dev/null && $APT install caddy ufw >/dev/null
 rm -rf /var/www/soundwave.new && mkdir -p /var/www && cp -r "$SRC/dist" /var/www/soundwave.new
 printf 'window.SOUNDWAVE_CONFIG = { name: "SOUNDWAVE", apiUrl: "%s" };\n' "$API" > /var/www/soundwave.new/config.js
 rm -rf /var/www/soundwave && mv /var/www/soundwave.new /var/www/soundwave && chmod -R a+rX /var/www/soundwave

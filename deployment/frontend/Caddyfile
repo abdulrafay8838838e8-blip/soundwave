@@ -5,7 +5,7 @@ __HOST__ {
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
-		Content-Security-Policy "default-src 'self'; connect-src __API__; img-src 'self' data: __API__; media-src __API__; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; connect-src 'self' __API__; img-src 'self' data: __API__; media-src __API__; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 	}
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
