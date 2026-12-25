@@ -12,9 +12,9 @@ The five rooms of the original VectorDB diagram, adapted to music.
 | 3. Embedding | Gemini client, `Embedding.h` | **our own network**: `embedding/Embedding.h`, `NeuralNet.h`, `TextPipeline.h` |
 | | `EmbeddingCache.h` | `embedding/EmbeddingCache.h` |
 | 4. Search | `SearchEngine.h`, `Similarity.h` | `search/`, same names, plus ranking in `src/api/Views.cpp` |
-| | `KDANN.h`, `BallANN.h`, `GraphANN.h` | same names, **yours to write**, in `include/student/` |
+| | `KDANN.h`, `BallANN.h`, `GraphANN.h` | same names, in `include/structures/` |
 | 5. Storage | `VectorDB.h`, `Vector.h`, `VectorItem.h`, `TreeIndex.h`, `HuffmanCompression.h` | `storage/`, same names |
-| | `Huffman.h` | **yours to write**, in `include/student/` |
+| | `Huffman.h` | same name, in `include/structures/` |
 
 Added around Room 5 because many users write at once: the event log (`Journal.h`), record files (`Table.h`), transactions (`Store.h`) and the request queue (`RequestQueue.h`).
 
@@ -42,7 +42,7 @@ If the disk can't be written, changes are switched off and listening continues.
 2. **Features.** Known words, word pairs and letter triples become numbers. Unknown words are reported.
 3. **Cache.** The same words skip the network.
 4. **Network.** 3,537 inputs, 48 hidden (tanh), 24 outputs (sigmoid). Each output is a named quality from 0 to 1, and 0.5 means "not mentioned".
-5. **Vector search.** Cosine similarity on values centred at 0.5, so unmentioned qualities count for nothing. Exact, or an index if written.
+5. **Vector search.** Cosine similarity on values centred at 0.5, so unmentioned qualities count for nothing. Exact by default; the KD-tree, ball tree or graph can be chosen on the Discover page. A stale index falls back to exact, and the page says so.
 6. **Ranking.** Half cosine, half "how much of what was clearly asked for does this song have", then language, your taste, your feedback, and a small penalty for repeating an artist.
 
 **Loss:** binary cross-entropy, because each output is an independent 0 to 1 value. **Optimizer:** Adam, because most words are rare and need larger steps than common ones. **Checks:** gradients are compared with numerical ones in `test_nn`.

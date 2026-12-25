@@ -34,6 +34,9 @@ REGIONS=$(az policy assignment list --query "[].parameters.listOfAllowedLocation
 NEAR="uaenorth qatarcentral centralindia southindia westindia southeastasia italynorth polandcentral germanywestcentral switzerlandnorth francecentral austriaeast swedencentral spaincentral westeurope northeurope uksouth norwayeast"
 ORDER=""; for r in $NEAR; do for a in $REGIONS; do [ "$r" = "$a" ] && ORDER="$ORDER $r"; done; done
 for a in $REGIONS; do case " $ORDER " in *" $a "*) ;; *) ORDER="$ORDER $a";; esac; done
+for p in Microsoft.Compute Microsoft.Network; do   # a brand-new account has these switched off
+  [ "$(az provider show -n $p --query registrationState -o tsv 2>>$LOG)" = Registered ] || { echo "switching on $p (a minute or two)"; az provider register -n $p --wait -o none 2>>$LOG || true; }
+done
 az group show -n $G -o none 2>>$LOG || az group create -n $G -l "$(echo $ORDER | cut -d' ' -f1)" -o none
 
 make_vm() {   # name, address prefix, sizes to try (free ones first)
@@ -92,7 +95,7 @@ cat <<END | tee ~/soundwave-addresses.txt
  Your site:     https://$F_HOST
  Your API:      https://$B_HOST/status
  Frontend IP:   $F_IP        Backend IP: $B_IP
- Restart line:  az vm run-command invoke -g $G -n sw-backend --command-id RunShellScript --scripts "systemctl restart soundwave" -o none
+ Restart line:  az vm restart -g $G -n sw-backend
 ==============================================================
 END
 [ -z "$BAD" ] || die "something above isn't ready. Wait five minutes and run the same line again."

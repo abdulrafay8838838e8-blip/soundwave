@@ -1,5 +1,5 @@
 #pragma once
-// The diagram's "Persistence Codec" box. The coding itself is the students' Huffman.h;
+// The diagram's "Persistence Codec" box. The coding itself is in structures/Huffman.h;
 // this wrapper adds what a file needs around it: original size and damage detection.
 #include "structures/Structures.h"
 #include "storage/Bytes.h"

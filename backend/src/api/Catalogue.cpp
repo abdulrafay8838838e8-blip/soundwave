@@ -103,7 +103,7 @@ void App::catalogueRoutes(httplib::Server& s) {
         return o;
     });
 
-    // Genres always list. Depth and "everything under this genre" need the team's tree traversal.
+    // The genre tree in preorder, so the page can indent it as it arrives.
     on(s, "GET", "/genres", Access::SignedIn, [this](Ctx&) {
         ReadLock l(store.mutex);
         json a = json::array();

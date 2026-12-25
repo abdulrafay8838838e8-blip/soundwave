@@ -26,18 +26,19 @@ GET /songs/:id/similar | | songs with match | 404
 POST /songs/:id/feedback | value: 1, 0 or -1 | ok | 400
 GET /artists | | artists |
 GET /artists/:id | | artist, songs, albums, related, following | 404
-GET /artists/:id/rabbit-hole | | trail of related artists (DFS) | 501
+GET /artists/:id/rabbit-hole | | trail of related artists (DFS) | 404
 POST /artists/:id/follow | | ok | 404
 DELETE /artists/:id/follow | | ok |
 GET /albums/:id | | album, songs, saved | 404
-GET /genres | | genres; as a tree with depth when GenreTree.h exists |
-GET /genres/:id/songs | | songs in the genre, and below it when GenreTree.h exists | 404
-GET /browse | ?type=songs,artists &from=letters &limit= | A to Z results (BST) | 501""",
+GET /genres | | the genre tree with depths (preorder) |
+GET /genres/:id/songs | | songs in the genre and everything below it | 404
+GET /browse | ?type=songs,artists &from=letters &limit= | A to Z results (BST) |""",
 "Search and discovery": """GET /search | ?q= &limit= | songs, artists, albums, playlists, users, genres by name | 400
 GET /search/suggestions | ?q= | up to 8 suggestions |
 POST /search/history | query | ok |
 DELETE /search/history | | ok |
 POST /search/semantic | query; optional mode (exact, kd, ball, graph), metric (cosine, euclidean), language, limit | heard, vector, unknownWords, results with match and why, stats (method used, vectors checked, times, fallback reason) | 422 not understood, **429 searches**, 503 no model
+POST /public/mood | query | for visitors: 3 results with playable links | 422, 429 after 10 tries in 5 minutes per address
 GET /home | | every section of the home page |
 GET /discover/daily | | songs, basis (taste or popular) |
 GET /discover/moods | | moods |
@@ -50,12 +51,12 @@ POST /library/albums/:id | | ok | 404
 DELETE /library/albums/:id | | ok |
 GET /history | ?limit= | plays, total |
 POST /history | songId, playedMs | ok, counted | 400
-GET /library/recent | | recent songs without repeats (linked list) | 501
-GET /library/timeline | ?from= &to= in ms | plays in that period (skip list) | 501
+GET /library/recent | | recent songs without repeats (linked list) | 
+GET /library/timeline | ?from= &to= in ms | plays in that period (skip list) | 
 GET /library/stats | ?days= | plays, listenedMs, top songs, artists, genres |
 GET /library/snapshots | | snapshots with sizes |
-POST /library/snapshots | | saves a compressed history (Huffman) | 501
-GET /library/snapshots/:id | | the decoded plays | 404, 501""",
+POST /library/snapshots | | saves a compressed history (Huffman) | 
+GET /library/snapshots/:id | | the decoded plays | 404""",
 "Playlists": """GET /playlists | | mine, shared, public |
 POST /playlists | name, description, public, collaborative | playlist, allowance | **429 playlist changes**
 GET /playlists/:id | | playlist, items with who added each, editors, undoAvailable | 404
@@ -64,7 +65,7 @@ DELETE /playlists/:id | | ok | 403
 POST /playlists/:id/songs | songId | itemId, allowance | 403, 409 duplicate or full, **429**
 DELETE /playlists/:id/songs/:songId | | ok | 404, **429**
 PUT /playlists/:id/order | items: every itemId in the new order | ok | 409 someone else changed it first, **429**
-POST /playlists/:id/undo | | what was undone (stack) | 409 nothing to undo, 501
+POST /playlists/:id/undo | | what was undone (stack) | 409 nothing to undo
 GET /playlists/:id/history | | events, read from activity_log.bin | 403
 POST /playlists/:id/editors | username | user | 403, 404
 DELETE /playlists/:id/editors/:userId | | ok | 403""",
@@ -79,8 +80,8 @@ DELETE /users/:id/block | | ok |
 GET /blocks | | users you blocked |
 POST /users/:id/report | reason | ok | 409 already reported
 GET /feed | | what people you follow play and like |
-GET /friends/suggestions | | people 2 or 3 follows away (BFS) | 501
-GET /friends/path/:id | | shortest chain of follows (BFS) | 501""",
+GET /friends/suggestions | | people 2 or 3 follows away (BFS) | 
+GET /friends/path/:id | | shortest chain of follows (BFS) | """,
 "Messages": """GET /sync | | unread, requests, app mode. Polled every 3 seconds |
 GET /messages/conversations | | conversations, requests |
 POST /messages/conversations | members (usernames), text; or group, title | id, pending, allowance | 404, 409 waiting for them to accept, **429 messages**
@@ -99,7 +100,7 @@ GET /rooms/:code | | song, positionMs, playing, members, queue. Polled every 1.5
 POST /rooms/:code/join | | room | 409 room is full
 POST /rooms/:code/leave | | ok; the next member becomes host |
 POST /rooms/:code/queue | songId | room | 409
-POST /rooms/:code/vote | songId | room, reordered by votes (heap) | 501
+POST /rooms/:code/vote | songId | room, reordered by votes (heap) | 404
 POST /rooms/:code/control | action: play, pause, next, seek (positionMs), song (songId) | room | 403 not the host""",
 "Plans (demo payments)": """GET /plans | | plans, providers and whether each is connected |
 GET /subscription | | plan, until, renews, history |
@@ -110,8 +111,8 @@ PUT /admin/config | any settings, as key: whole number | the new settings, in ef
 GET /admin/health | | queue, start-up report, model state, log |
 GET /admin/statistics | | counts, cache, compression, model facts |
 GET /admin/database | | every file with sizes, index health |
-GET /admin/structures | | each data structure and whether the team has written it |
-POST /admin/benchmark | | exact search against each index, measured now |
+GET /admin/structures | | each data structure, what it is built on and what it powers |
+POST /admin/benchmark | vectors (0 for the real songs, up to 20,000) | exact search against each index, measured now; `synthetic` says how many vectors were made up | 400
 GET /admin/import | | import progress, failures, duplicates |
 POST /admin/import | | starts the bulk loader | 409
 POST /admin/import/cancel | | stops after the current batch |
@@ -129,7 +130,7 @@ Generated by `tools/generate_api_docs.py`, which fails if a route here and in th
 - **Sign-in:** send `Authorization: Bearer <token>`. "Who" says what each route needs.
 - **Errors:** `{"error": {"code": "limit_reached", "message": "You've used all 5 of your uploads. Your allowance resets in 2 hours."}}`. The message is written for the person using the app.
 - **Any route can answer** 400 (bad input), 401 (not signed in), 403 (not allowed), 404, 423 (read-only lock), 503 (paused, or the write queue is full; `Retry-After` is set).
-- **501** means the feature is waiting for one of the team's data structures; the reply names the file.
+- **501** appears only for payment providers that are not connected.
 - **429 in bold** marks the routes counted by the X-per-Y limits. X and Y are live settings.
 - **CORS:** only the origin in `SOUNDWAVE_FRONTEND_ORIGIN` is allowed.
 """]; seen = set(); who = dict(Anyone="anyone", SignedIn="signed in", Admin="admin")

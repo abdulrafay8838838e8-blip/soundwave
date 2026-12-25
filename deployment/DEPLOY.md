@@ -1,47 +1,43 @@
 # Putting SOUNDWAVE on two machines
 
-You need two Ubuntu 24.04 VMs with different public IPs. The smallest size works for both (1 GB RAM); choose 2 GB for the backend if you can. Azure for Students, AWS, GCP and DigitalOcean all fit.
+## Azure, the easy way
 
-**Not tested on real VMs yet.** The scripts and web server settings were checked, but nobody has run them on a cloud account. Do this at least a week before the demo.
-
-## 1. Create the VMs
-
-- Sign in with an SSH key, not a password.
-- In the cloud firewall, open ports 22, 80 and 443 on both. Nothing else: port 8080 stays private behind HTTPS.
-- Give both a **static** IP, or it may change when the VM restarts.
-
-## 2. Work out the two addresses
-
-HTTPS needs a name, not a bare IP. The free service sslip.io turns an IP into one: `20.30.40.50` becomes `20-30-40-50.sslip.io`. If the certificate fails because too many people used sslip.io that week, get a free name from DuckDNS and pass it as the third argument.
-
-## 3. Deploy (from your laptop, in WSL or Git Bash)
+Follow `documentation/SOUNDWAVE Deployment Guide.pdf`. The heart of it is one line in [Azure Cloud Shell](https://shell.azure.com):
 
 ```bash
-bash deployment/scripts/deploy_backend.sh  ubuntu@20.30.40.50 https://20-30-40-60.sslip.io
-bash deployment/scripts/deploy_frontend.sh ubuntu@20.30.40.60 https://20-30-40-50.sslip.io
+bash deployment/azure/deploy.sh
 ```
 
-The first run asks you to choose an admin name and password. It compiles on the VM, which takes several minutes on a small one. The same commands update the app later; data in `/var/lib/soundwave` is never touched.
+Run the same line again to update the app or to carry on after an interruption. What it does:
 
-## 4. Load the music
+1. Asks Azure which regions your account allows. Student accounts get about five, different for each account.
+2. Tries small VM sizes there, free ones first, until Azure accepts one for each machine.
+3. Gives both a fixed IP and a free `cloudapp.azure.com` name, and opens ports 22, 80 and 443 only.
+4. Installs the server on one and the site on the other, with HTTPS, and loads the demo songs.
+5. Checks both from the outside and prints the addresses. They are also saved in `~/soundwave-addresses.txt`.
 
-Sign in as the admin, then Admin, Catalogue, Import catalogue.
+**Tested so far:** a full rehearsal on one Ubuntu 24.04 computer with a pretend Azure. Every `az` command was checked by the real Azure CLI, and the setup scripts, HTTPS, sign-in, music and a second run all worked. It has not yet run on a real Azure account.
 
-## 5. Check it
+## Any other cloud
 
-- `https://BACKEND/status` answers `"ok": true`.
-- The site works on ITU Wi-Fi **and** on mobile data.
-- Create an account, restart with `restart.sh`, and sign in again.
-- `curl http://BACKEND_IP:8080/status` from your laptop must fail.
-- From the backend VM: `sudo -u soundwave SOUNDWAVE_DATA_DIR=/var/lib/soundwave /opt/soundwave/backend/build/soundwave_cli files`
+Create two Ubuntu 24.04 (x64) VMs with fixed IPs and your SSH key, and open ports 22, 80 and 443. Then from WSL, macOS or Linux:
 
-## When something is wrong
+```bash
+bash deployment/scripts/deploy_backend.sh  ubuntu@BACKEND_IP  https://FRONTEND-IP-WITH-DASHES.sslip.io
+bash deployment/scripts/deploy_frontend.sh ubuntu@FRONTEND_IP https://BACKEND-IP-WITH-DASHES.sslip.io
+```
 
-| You see | Do this |
+HTTPS needs a name, and sslip.io turns an IP into one: `20.30.40.50` becomes `20-30-40-50.sslip.io`. If you have your own domain, give it as the third argument.
+
+## Afterwards
+
+| Task | How |
 |---|---|
-| "Can't reach the server" on the site | Check `/status`. Then check the origin given to `deploy_backend.sh` matches the site's address exactly, with `https://` and no slash at the end |
-| No certificate | `sudo journalctl -u caddy -n 50`. Ports 80 and 443 must be open in the cloud firewall as well |
-| Backend won't start | `sudo journalctl -u soundwave -n 50`. It names the file or setting |
-| A data file is damaged | `sudo systemctl stop soundwave`, run `soundwave_cli rebuild` as the soundwave user, then start it |
+| Restart the server | on Azure `az vm restart -g soundwave -n sw-backend`; anywhere `bash deployment/scripts/restart.sh USER@BACKEND_IP` |
+| Update the app | run the deploy command again; data in `/var/lib/soundwave` is never touched |
+| Back up the data | on Azure `bash deployment/azure/backup.sh`; anywhere `bash deployment/scripts/backup.sh USER@BACKEND_IP` |
+| Read the server's log | on the backend VM: `sudo journalctl -u soundwave -n 50` |
+| Repair damaged files | stop the service, run `soundwave_cli rebuild` as the soundwave user, start it |
+| Delete everything on Azure | `az group delete --name soundwave` |
 
-**Restart:** `bash deployment/scripts/restart.sh ubuntu@BACKEND_IP`. **Backup:** `bash deployment/scripts/backup.sh ubuntu@BACKEND_IP`. Take a backup before the demo. The service starts by itself after a crash or reboot.
+From Azure Cloud Shell, add this before `restart.sh` or `backup.sh`: `export SW_SSH_OPTS="-i ~/.ssh/soundwave"`, and use `azureuser@` with the IP.

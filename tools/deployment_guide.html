@@ -1,0 +1,82 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Put SOUNDWAVE online</title><style>
+@font-face{font-family:Anybody;src:url(../frontend/node_modules/@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2);font-weight:100 900;font-stretch:50% 150%}
+@font-face{font-family:Figtree;src:url(../frontend/node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2);font-weight:300 900}
+@page{size:A4;margin:17mm 18mm 18mm}*{box-sizing:border-box}
+body{font:11pt/1.5 Figtree;color:#1d1a24;margin:0;font-variant-ligatures:none}h1{font:750 27pt/1.05 Anybody;font-stretch:120%;margin:0 0 8pt}h2{font:700 15.5pt/1.2 Anybody;font-stretch:108%;margin:20pt 0 5pt;break-after:avoid;color:#3a2170}h3{font:700 11.5pt/1.3 Figtree;margin:11pt 0 2pt;break-after:avoid}p{margin:0 0 7pt}ul,ol{margin:0 0 8pt;padding-left:17pt}li{margin-bottom:3.5pt}a{color:#5a35c4}
+.top{display:flex;gap:16pt;align-items:center;margin-bottom:12pt}.top img{width:58pt}.lede{font-size:12pt;color:#4d4759;margin:0}
+.cmd{font:10pt/1.45 "DejaVu Sans Mono";background:#f0ebfb;border-left:4pt solid #6d45e0;border-radius:3pt;padding:8pt 11pt;margin:5pt 0 9pt;white-space:pre;break-inside:avoid}
+.out{font:8.6pt/1.45 "DejaVu Sans Mono";background:#f5f4f7;border-radius:3pt;padding:8pt 11pt;margin:5pt 0 9pt;white-space:pre;break-inside:avoid;color:#3b3644}
+.box{background:#fdf3dc;border-radius:5pt;padding:8pt 12pt;margin:8pt 0 10pt;break-inside:avoid}.box p:last-child{margin:0}
+table{border-collapse:collapse;width:100%;margin:4pt 0 10pt}td,th{text-align:left;vertical-align:top;padding:5.5pt 9pt 5.5pt 0;border-bottom:.6pt solid #cfc9db}th{font-weight:700;color:#3a2170}tr{break-inside:avoid}td code,li code,p code{font:9pt "DejaVu Sans Mono";background:#f0ebfb;padding:1pt 3pt;border-radius:2pt}
+.check{list-style:none;padding:0}.check li{padding-left:18pt;position:relative}.check li:before{content:"";position:absolute;left:0;top:3.2pt;width:8.5pt;height:8.5pt;border:1.1pt solid #6d45e0;border-radius:1.5pt}
+.msg{border:.8pt solid #b7aed0;border-radius:5pt;padding:9pt 12pt;break-inside:avoid;margin-bottom:8pt}.new{break-before:page}
+</style></head><body>
+<div class="top"><img src="../frontend/public/icon.svg"><div><h1>Put SOUNDWAVE online</h1><p class="lede">Two machines on Azure, set up by pasting three commands. You need a laptop with a browser and about 45 minutes. Nothing gets installed on your laptop.</p></div></div>
+
+<div class="box"><p><b>One of you does this, on one Azure account.</b> The other can start on "The other jobs" at the end. Do it at least a week before the demo, so there's time if Azure is difficult.</p></div>
+
+<h2>1. Get a free Azure student account</h2>
+<ol><li>Open <a href="https://azure.microsoft.com/free/students">azure.microsoft.com/free/students</a> and choose the option to start free.</li><li>Sign in with a Microsoft account, then verify with your <b>university email</b>.</li><li>You're done when <a href="https://portal.azure.com">portal.azure.com</a> opens and shows "Azure for Students".</li></ol>
+<p>You get $100 of credit for 12 months and no card is needed. You must be 18 or older and a full-time student.</p>
+
+<h2>2. Open Azure's own terminal</h2>
+<ol><li>Go to <a href="https://portal.azure.com">portal.azure.com</a> and click the <b>Cloud Shell</b> button in the bar at the top. Its icon looks like &gt;_</li><li>Choose <b>Bash</b>, not PowerShell.</li><li>Choose <b>No storage account required</b>, pick <b>Azure for Students</b>, and click <b>Apply</b>.</li><li>Wait for a line that ends in <code>$</code>. That is where you paste commands.</li></ol>
+<p>To paste, use Ctrl+V, or Shift+Insert, or right-click. Then press Enter. Paste <b>one box at a time</b> and wait for the <code>$</code> to come back.</p>
+
+<h2>3. Get the code</h2>
+<p>The person whose GitHub account can open the repo does this. First, sign in to GitHub:</p>
+<div class="cmd">gh auth login --web --git-protocol https --hostname github.com</div>
+<p>If it asks to authenticate Git, answer <b>Y</b>. It shows a code like <code>AB12-CD34</code>. Copy it, press Enter, open <a href="https://github.com/login/device">github.com/login/device</a> in a new tab, paste the code and approve. Then:</p>
+<div class="cmd">gh repo clone abdulrafay8838838e8-blip/soundwave -- --depth 1</div>
+
+<h2 class="new">4. Create the machines and start the app</h2>
+<div class="cmd">bash soundwave/deployment/azure/deploy.sh</div>
+<ol><li>It asks you to choose an <b>admin username and password</b> for your site. Write them down. Nothing shows while you type the password; that's normal.</li><li>It tries small machines in the regions your account allows. Seeing "trying" many times is expected: Azure refuses some.</li><li>Then it installs everything by itself. Allow about 15 minutes and <b>keep the tab open</b>.</li></ol>
+<p>It has worked when you see this, with your own addresses:</p>
+<div class="out">ok  https://soundwave-api-xxxxxx.REGION.cloudapp.azure.com/status
+ok  https://soundwave-xxxxxx.REGION.cloudapp.azure.com/
+ok  the site is allowed to use the API
+==============================================================
+ Your site:     https://soundwave-xxxxxx.REGION.cloudapp.azure.com
+ Your API:      https://soundwave-api-xxxxxx.REGION.cloudapp.azure.com/status
+ Frontend IP:   ...        Backend IP: ...</div>
+<p><b>Save those lines.</b> You need both addresses for your submission, and the two IPs show the TA that they are separate machines.</p>
+<div class="box"><p><b>If it stops, or the tab disconnects:</b> open Cloud Shell and paste the step 4 command again. It carries on and keeps what exists. If it says the file isn't there, Cloud Shell has forgotten your files; repeat step 3 first. That is normal after closing the tab.</p></div>
+
+<h2>5. Check it like a TA would</h2>
+<ul class="check"><li>Open your site on a laptop. Search a mood on the front page and play a song, without signing in.</li><li>Open it on a phone using <b>mobile data</b>, then on <b>campus Wi-Fi</b>.</li><li>Create an account, like a song and make a playlist.</li><li>Sign in as the admin. Open Admin, set <b>App lock</b> to Read-only and save. On the phone, liking a song should now be refused. Set it back to Open.</li><li>Restart the server with the first command below. Wait two minutes and reload. Everything should still be there.</li></ul>
+
+<h2 class="new">6. Commands for demo week</h2>
+<p>Paste these in Cloud Shell. The first three work on their own. The other two need step 3 first if Cloud Shell has forgotten your files.</p>
+<h3>Restart the server (your "one-line restart")</h3><div class="cmd">az vm restart -g soundwave -n sw-backend</div>
+<h3>Restart the website's machine</h3><div class="cmd">az vm restart -g soundwave -n sw-frontend</div>
+<h3>See whether both machines are running</h3><div class="cmd">az vm list -g soundwave -d --query "[].[name,powerState]" -o tsv</div>
+<h3>Update the site after the code changes on GitHub</h3><div class="cmd">git -C soundwave pull; bash soundwave/deployment/azure/deploy.sh</div>
+<h3>Download a backup of all accounts, songs and messages (do this the night before the demo)</h3><div class="cmd">bash soundwave/deployment/azure/backup.sh</div>
+<h3>After the course: delete everything so it stops using credit</h3><div class="cmd">az group delete --name soundwave</div>
+<p>This one can't be undone. It asks before it deletes. Take a backup first.</p>
+<p><b>Cost.</b> The script tries Azure's free machine sizes first, but some parts, such as the two fixed addresses, can use a little of your credit. Search "Cost Management" in the portal once a week.</p>
+
+<h2>If something goes wrong</h2>
+<table><tr><th style="width:42%">You see</th><th>Do this</th></tr>
+<tr><td>Cloud Shell won't open, or mentions <b>Microsoft.CloudShell</b></td><td>In the portal search for Subscriptions, open yours, then Settings, Resource providers. Search <code>cloudshell</code>, select it, click Register, wait a minute</td></tr>
+<tr><td><b>Azure refused every size in every region</b></td><td>Paste step 4 again in an hour. If it keeps failing, use your partner's student account</td></tr>
+<tr><td><b>NOT YET</b> next to an address</td><td>Certificates can be slow. Wait five minutes and paste step 4 again</td></tr>
+<tr><td><b>Could not resolve to a Repository</b></td><td>This GitHub account can't see the repo. The owner adds you on GitHub: repo Settings, Collaborators</td></tr>
+<tr><td>The site opens but says <b>Can't reach the server</b></td><td>Paste the first restart command and wait two minutes. Still there? Paste step 4 again</td></tr>
+<tr><td>Anything else</td><td>Copy the last 20 lines into your chat with the AI model, along with <code>HANDOFF.md</code>. Remove passwords first</td></tr></table>
+
+<h2>The other jobs only you can do</h2>
+<h3>1. Get the TA's permission in writing (today)</h3>
+<p>The course PDF bans several built-in structures and limits AI use, so a spoken yes isn't enough if someone else marks you. Send this and keep the reply:</p>
+<div class="msg">Assalam o alaikum. For our DSA project we built SOUNDWAVE, a music app that runs on our approved VectorDB project. You told us we may use AI to write the code, and that built-in C++ data structures are allowed. The project document says otherwise, so could you please reply "confirmed" so we have it in writing? We use built-ins for the dynamic array, stack, sorting, heap, linked list, BST and hash table, and full code for the other eight. Thank you.</div>
+<p>Then add the TA's name and the date to the "Use of AI" part of the README.</p>
+<h3>2. Test with classmates</h3>
+<p>Share your site in a class group and ask 30 people to sign up and use it for ten minutes. Watch Admin, Status: "Refused because full" should stay at 0. Tell people it's a student project, so they shouldn't reuse a real password.</p>
+<h3>3. Record the demo video (3 to 5 minutes)</h3>
+<p>The script, minute by minute, is in <code>documentation/PITCH.md</code>.</p>
+<h3>4. Prepare for the viva (30 marks)</h3>
+<p>Each of you must be able to explain all 15 structures. <code>documentation/viva/VIVA.md</code> says what to say and what to click for each. Practise by picking a random number from 1 to 15 for each other and opening the code. If asked whether AI helped, say yes and then explain the code.</p>
+<h3>Demo day</h3>
+<ul class="check"><li>Restart the server an hour before, then sign in once.</li><li>Have the backup and the video on a USB stick.</li><li>Keep the admin password to hand. The TA will change the settings live.</li><li>Bring a second phone or laptop for chat and listening rooms.</li></ul>
+</body></html>

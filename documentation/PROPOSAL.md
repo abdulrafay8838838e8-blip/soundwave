@@ -1,6 +1,6 @@
 # Note to the TA: what our VectorDB project became
 
-*Fill in the names, then send. Get the reply in writing.*
+*Fill in the names, then send it. A one-line "approved" reply by email or message is all you need. Keep it.*
 
 **Name and pitch.** SOUNDWAVE: describe a mood in your own words and hear music that fits, found by our own vector database and neural network.
 
@@ -32,6 +32,6 @@
 
 **Control panel.** 14 settings, including upload, message, playlist and search limits with their windows, largest upload (20 MB), playlist size (500), room size (20), sign-in length (168 h), sign-ups open, and a lock (open, read-only, paused).
 
-**Use of AI, stated openly.** Claude wrote the application around the data structures. We are writing all 15 structures ourselves. Please confirm this is acceptable.
+**Please confirm what you told us:** that we may use AI to write the code, and that built-in C++ data structures are allowed. We use built-ins for the dynamic array, stack, sort, heap, linked list, BST and hash table. The circular queue, genre tree, AVL tree, BFS, DFS, Huffman, Bloom filter and skip list are written out in full.
 
 **Team.** Name, roll number: ____________  Name, roll number: ____________
