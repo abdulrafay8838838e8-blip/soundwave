@@ -1,0 +1,7 @@
+build/
+node_modules/
+dist/
+.env
+backend/data/
+*.pyc
+__pycache__/
