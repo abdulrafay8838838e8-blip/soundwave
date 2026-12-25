@@ -32,7 +32,7 @@ def wav(sec=6, tone=0, rate=8000):
     pcm = b"".join(struct.pack("<h", ((i * (tone + 3)) % 200) * 50) for i in range(sec * rate))
     return b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
 def start():
-    p = subprocess.Popen([f"{BUILD}/soundwave_server"], env=ENV, stderr=open(DATA / "server.log", "a"))
+    p = subprocess.Popen([f"{BUILD}/soundwave_server"], env=ENV, stderr=open(os.environ.get("SW_LOG", DATA / "server.log"), "a"))
     for _ in range(200):
         try: urllib.request.urlopen(BASE + "/status", timeout=1); return p
         except Exception: time.sleep(.05)

@@ -6,7 +6,37 @@ namespace sw {
 static const uint64_t HOUR = 3600000;
 
 // scrypt (RFC 7914) from OpenSSL, N=2^14 r=8 p=5: about 16 MB and tens of milliseconds per guess.
+// Each hash needs 16 MB, so only as many run at once as there are processor cores; the rest wait their
+// turn. Without this, 64 people signing in together could use 1 GB and bring a small VM down.
+class HashGate {
+public:
+    HashGate() {
+        std::unique_lock<std::mutex> l(m());
+        cv().wait(l, [] { return running() < std::max(1u, std::thread::hardware_concurrency()); });
+        ++running();
+    }
+    ~HashGate() {
+        std::lock_guard<std::mutex> l(m());
+        --running();
+        cv().notify_one();
+    }
+
+private:
+    static std::mutex& m() {
+        static std::mutex x;
+        return x;
+    }
+    static std::condition_variable& cv() {
+        static std::condition_variable x;
+        return x;
+    }
+    static unsigned& running() {
+        static unsigned x = 0;
+        return x;
+    }
+};
 static Hash32 slowHash(const std::string& password, const Salt16& salt) {
+    HashGate gate;
     Hash32 h;
     if (EVP_PBE_scrypt(password.data(), password.size(), salt.data(), salt.size(), 1 << 14, 8, 5, 64 * 1024 * 1024,
                        h.data(), h.size()) != 1)

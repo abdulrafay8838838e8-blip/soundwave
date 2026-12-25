@@ -1,0 +1,22 @@
+[Unit]
+Description=SOUNDWAVE backend (Tier 2)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=soundwave
+EnvironmentFile=/etc/soundwave.env
+ExecStart=/opt/soundwave/backend/build/soundwave_server
+Restart=always
+RestartSec=2
+# SIGTERM lets the server finish queued changes and write a checkpoint.
+TimeoutStopSec=30
+LimitNOFILE=8192
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/soundwave
+
+[Install]
+WantedBy=multi-user.target
